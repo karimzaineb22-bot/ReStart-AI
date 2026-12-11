@@ -7,95 +7,83 @@
     <title>ReStart AI</title>
     <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
-    <header>
-        <h1>ReStart AI</h1>
+    <header class="hero">
+        <h1>✨ ReStart AI</h1>
         <p>Your progress. Your pace. Your next step.</p>
+        <p>Every unfinished idea deserves another chance.</p>
     </header>
 
-    <main>
+    <main class="container">
 
-        <section class="welcome">
-            <h2>Welcome Back!</h2>
-            <p>Every unfinished task deserves another chance.</p>
-            <button id="startBtn">Restart My Work</button>
-        </section>
+        <section class="card">
+            <h2>🌷 My Projects</h2>
+            <input id="projectName" placeholder="Project name">
+            <textarea id="projectDescription" placeholder="What is this project about?"></textarea>
 
-        <section class="create-project">
-            <h2>Create a New Project</h2>
-            <input type="text" id="projectName"
-                placeholder="Enter your project name">
+            <select id="projectStatus">
+                <option>Not Started</option>
+                <option>In Progress</option>
+                <option>Paused</option>
+                <option>Completed</option>
+            </select>
+
             <button id="addProjectBtn">+ Add Project</button>
+            <div id="projectList"></div>
         </section>
 
-        <div id="projectList"></div>
+        <section class="card" id="projectDetails" hidden>
+            <button id="closeProjectBtn">← Back</button>
+            <h2 id="detailProjectName"></h2>
+            <p id="detailProjectDescription"></p>
+            <p id="detailProjectStatus"></p>
+            <button id="editProjectBtn">Edit Project</button>
+            <button id="deleteCurrentProjectBtn">Delete Project</button>
+            <div id="projectTaskList"></div>
+        </section>
 
-        <section class="task-section">
-            <h2>My Tasks</h2>
-
-            <input type="text" id="taskInput"
-                placeholder="What do you need to do?">
-
+        <section class="card">
+            <h2>📝 My Tasks</h2>
+            <input id="taskInput" placeholder="Add a task">
+            <select id="taskProjectSelect">
+                <option value="">General task</option>
+            </select>
             <button id="addTaskBtn">Add Task</button>
-
-            <div class="progress-section">
-                <h3>My Progress</h3>
-
-                <p>Total Tasks: <span id="totalTasks">0</span></p>
-                <p>Completed: <span id="completedTasks">0</span></p>
-                <p>Pending: <span id="pendingTasks">0</span></p>
-
-                <div class="progress-bar">
-                    <div id="progressFill"></div>
-                </div>
-
-                <p id="progressText">0% Completed</p>
-            </div>
-
             <div id="taskList"></div>
+
+            <p>Total: <span id="totalTasks">0</span></p>
+            <p>Completed: <span id="completedTasks">0</span></p>
+            <p>Pending: <span id="pendingTasks">0</span></p>
+            <div id="progressBar">
+                <div id="progressFill"></div>
+            </div>
+            <p id="progressText">0% complete</p>
         </section>
 
-        <!-- AI CONTEXT RECOVERY -->
-        <section class="recovery-section">
-            <h2>AI Context Recovery</h2>
-            <p>Tell us where you paused. Let's find your next step.</p>
-
-            <textarea
-                id="recoveryInput"
-                placeholder="Describe your unfinished work..."
-                rows="4"
-            ></textarea>
-
+        <section class="card" id="recoverySection">
+            <h2>✨ AI Recovery</h2>
+            <p>Tell Magic Star where you left off.</p>
+            <textarea id="recoveryInput" maxlength="500"
+                placeholder="Describe your unfinished work..."></textarea>
             <button id="recoverBtn">Recover My Work</button>
-
             <p id="recoveryStatus"></p>
-            <div id="recoveryResults"></div>
+            <pre id="recoveryResults"></pre>
         </section>
 
-        <section class="dashboard">
-
-            <div class="card">
-                <h3>My Projects</h3>
-                <p>Keep all your work in one place.</p>
-            </div>
-
-            <div class="card">
-                <h3>Pending Tasks</h3>
-                <p>See what still needs attention.</p>
-            </div>
-
-            <div class="card">
-                <h3>AI Assistant</h3>
-                <p>Find your next best step.</p>
-            </div>
-
+        <section class="card">
+            <h2>🌼 Dashboard</h2>
+            <p>Projects: <span id="projectCount">0</span></p>
+            <p>Pending tasks: <span id="pendingCount">0</span></p>
+            <button id="dashboardRecoverBtn">Go to AI Recovery</button>
         </section>
 
     </main>
 
-    <script src="script.js"></script>
+    <footer>
+        Made with ✨ and a fresh start.
+    </footer>
 
+    <script src="script.js"></script>
 </body>
 </html>

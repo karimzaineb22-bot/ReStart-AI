@@ -1,526 +1,351 @@
 
-/* =========================================
-   ReStart AI - Main JavaScript
-   Version 2.0
-========================================= */
-
 document.addEventListener("DOMContentLoaded", () => {
+    const $ = id => document.getElementById(id);
 
-    // =====================================
-    // 1. SAFE LOCAL STORAGE
-    // =====================================
+    function makeId() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
 
-    function loadData(key, fallback = []) {
+    function loadData(newKey, oldKey) {
         try {
-            const saved = localStorage.getItem(key);
-            return saved ? JSON.parse(saved) : fallback;
-        } catch (error) {
-            console.error("Storage loading error:", key);
-            return fallback;
+            const current = JSON.parse(localStorage.getItem(newKey));
+            if (Array.isArray(current)) return current;
+
+            const old = JSON.parse(localStorage.getItem(oldKey));
+            return Array.isArray(old) ? old : [];
+        } catch {
+            return [];
         }
     }
 
-    function saveData(key, data) {
-        try {
-            localStorage.setItem(key, JSON.stringify(data));
-        } catch (error) {
-            console.error("Storage saving error:", key);
-            alert("Unable to save data in this browser.");
-        }
+    let projects = loadData("restart_projects", "projects");
+    let tasks = loadData("restart_tasks", "tasks");
+    let selectedProjectId = null;
+    let editingProjectId = null;
+
+    projects = projects.map(project =>
+        typeof project === "string"
+            ? { id: makeId(), name: project, description: "", status: "Not Started" }
+            : project
+    );
+
+    tasks = tasks.map(task =>
+        typeof task === "string"
+            ? { id: makeId(), text: task, completed: false, projectId: null }
+            : task
+    );
+
+    function saveData() {
+        localStorage.setItem("restart_projects", JSON.stringify(projects));
+        localStorage.setItem("restart_tasks", JSON.stringify(tasks));
     }
 
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;"
+        })[char]);
+    }
 
-    // =====================================
-    // 2. RESTART MY WORK BUTTON
-    // =====================================
+    function renderProjects() {
+        const list = $("projectList");
+        list.innerHTML = "";
 
-    const startBtn = document.getElementById("startBtn");
-    const recoveryInput = document.getElementById("recoveryInput");
+        if (!projects.length) {
+            list.textContent = "No projects yet. Create your first project! ✨";
+        }
 
-    if (startBtn) {
-        startBtn.addEventListener("click", () => {
-
-            if (recoveryInput) {
-                recoveryInput.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center"
-                });
-
-                recoveryInput.focus();
-            } else {
-                alert("Welcome back! Let's continue your work.");
-            }
-
+        projects.forEach(project => {
+            const card = document.createElement("article");
+            card.className = "project-item";
+            card.innerHTML = `
+                <h3>${escapeHTML(project.name)}</h3>
+                <p>${escapeHTML(project.description || "No description added yet.")}</p>
+                <span class="project-status">${escapeHTML(project.status)}</span>
+                <div>
+                    <button class="open-btn" data-action="open" data-id="${escapeHTML(project.id)}">Open</button>
+                    <button class="edit-btn" data-action="edit" data-id="${escapeHTML(project.id)}">Edit</button>
+                    <button class="delete-btn" data-action="delete" data-id="${escapeHTML(project.id)}">Delete</button>
+                </div>`;
+            list.appendChild(card);
         });
+
+        $("projectCount").textContent = projects.length;
+        renderProjectDropdown();
     }
 
+    function renderProjectDropdown() {
+        const select = $("taskProjectSelect");
+        const previous = select.value;
 
-    // =====================================
-    // 3. PROJECT MANAGEMENT
-    // =====================================
+        select.innerHTML = '<option value="">General task (no project)</option>';
 
-    const projectName = document.getElementById("projectName");
-    const addProjectBtn = document.getElementById("addProjectBtn");
-    const projectList = document.getElementById("projectList");
+        projects.forEach(project => {
+            const option = document.createElement("option");
+            option.value = project.id;
+            option.textContent = project.name;
+            select.appendChild(option);
+        });
 
-    let projects = loadData("projects");
-
-    if (!Array.isArray(projects)) {
-        projects = [];
+        if (projects.some(project => project.id === previous)) {
+            select.value = previous;
+        }
     }
 
-    function displayProjects() {
+    function renderTasks() {
+        const list = $("taskList");
+        list.innerHTML = "";
 
-        if (!projectList) return;
+        if (!tasks.length) list.textContent = "No tasks yet. Add your first task!";
 
-        projectList.innerHTML = "";
+        tasks.forEach(task => {
+            const project = projects.find(p => p.id === task.projectId);
+            const item = document.createElement("div");
+            item.className = "task-item";
+            item.innerHTML = `
+                <input type="checkbox" data-task-check="${escapeHTML(task.id)}" ${task.completed ? "checked" : ""}>
+                <span class="${task.completed ? "completed-task" : ""}">
+                    ${escapeHTML(task.text)}
+                    ${project ? `<small> · ${escapeHTML(project.name)}</small>` : ""}
+                </span>
+                <button class="delete-btn" data-task-delete="${escapeHTML(task.id)}">Delete</button>`;
+            list.appendChild(item);
+        });
 
-        if (projects.length === 0) {
-            projectList.textContent = "No projects added yet.";
+        const completed = tasks.filter(t => t.completed).length;
+        const pending = tasks.length - completed;
+        const percentage = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+
+        $("totalTasks").textContent = tasks.length;
+        $("completedTasks").textContent = completed;
+        $("pendingTasks").textContent = pending;
+        $("pendingCount").textContent = pending;
+        $("progressFill").style.width = percentage + "%";
+        $("progressText").textContent = percentage + "% Completed";
+        $("progressBar").setAttribute("aria-valuenow", percentage);
+    }
+
+    function openProject(id) {
+        const project = projects.find(p => p.id === id);
+        if (!project) return;
+
+        selectedProjectId = id;
+        $("projectDetails").hidden = false;
+        $("detailProjectName").textContent = project.name;
+        $("detailProjectDescription").textContent = project.description || "No description added yet.";
+        $("detailProjectStatus").textContent = project.status;
+
+        renderProjectTasks();
+        $("projectDetails").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function renderProjectTasks() {
+        const container = $("projectTaskList");
+        container.innerHTML = "";
+
+        const related = tasks.filter(t => t.projectId === selectedProjectId);
+
+        if (!related.length) {
+            container.textContent = "No tasks linked to this project yet.";
             return;
         }
 
-        projects.forEach((project, index) => {
-
+        related.forEach(task => {
             const item = document.createElement("div");
-            item.className = "card";
-
-            const name = document.createElement("span");
-            name.textContent = project;
-
-            const deleteBtn = document.createElement("button");
-            deleteBtn.textContent = "Delete";
-
-            deleteBtn.addEventListener("click", () => {
-
-                projects.splice(index, 1);
-
-                saveData("projects", projects);
-                displayProjects();
-
-            });
-
-            item.appendChild(name);
-            item.appendChild(deleteBtn);
-
-            projectList.appendChild(item);
-
+            item.className = "task-item";
+            item.innerHTML = `
+                <input type="checkbox" data-task-check="${escapeHTML(task.id)}" ${task.completed ? "checked" : ""}>
+                <span class="${task.completed ? "completed-task" : ""}">${escapeHTML(task.text)}</span>
+                <button class="delete-btn" data-task-delete="${escapeHTML(task.id)}">Delete</button>`;
+            container.appendChild(item);
         });
     }
 
-    function addProject() {
+    function startEditing(project) {
+        editingProjectId = project.id;
+        $("projectName").value = project.name;
+        $("projectDescription").value = project.description || "";
+        $("projectStatus").value = project.status || "Not Started";
+        $("addProjectBtn").textContent = "Save Project Changes";
+        $("projectName").scrollIntoView({ behavior: "smooth", block: "center" });
+        $("projectName").focus();
+    }
 
-        if (!projectName) return;
-
-        const name = projectName.value.trim();
-
+    $("addProjectBtn").addEventListener("click", () => {
+        const name = $("projectName").value.trim();
         if (!name) {
             alert("Please enter a project name.");
             return;
         }
 
-        if (projects.includes(name)) {
-            alert("This project already exists.");
-            return;
+        const description = $("projectDescription").value.trim();
+        const status = $("projectStatus").value;
+
+        if (editingProjectId) {
+            const project = projects.find(p => p.id === editingProjectId);
+            if (project) Object.assign(project, { name, description, status });
+            editingProjectId = null;
+            $("addProjectBtn").textContent = "+ Add Project";
+        } else {
+            projects.push({ id: makeId(), name, description, status });
         }
 
-        projects.push(name);
+        $("projectName").value = "";
+        $("projectDescription").value = "";
+        $("projectStatus").value = "Not Started";
 
-        saveData("projects", projects);
-
-        projectName.value = "";
-
-        displayProjects();
-    }
-
-    if (addProjectBtn) {
-        addProjectBtn.addEventListener("click", addProject);
-    }
-
-    if (projectName) {
-        projectName.addEventListener("keydown", event => {
-            if (event.key === "Enter") addProject();
-        });
-    }
-
-    displayProjects();
-
-
-    // =====================================
-    // 4. TASK MANAGEMENT
-    // =====================================
-
-    const taskInput = document.getElementById("taskInput");
-    const addTaskBtn = document.getElementById("addTaskBtn");
-    const taskList = document.getElementById("taskList");
-
-    const totalTasks = document.getElementById("totalTasks");
-    const completedTasks = document.getElementById("completedTasks");
-    const pendingTasks = document.getElementById("pendingTasks");
-    const progressFill = document.getElementById("progressFill");
-    const progressText = document.getElementById("progressText");
-
-    let tasks = loadData("tasks");
-
-    if (!Array.isArray(tasks)) {
-        tasks = [];
-    }
-
-    // Support tasks saved by the previous version
-    tasks = tasks.map(task => {
-        if (typeof task === "string") {
-            return { name: task, completed: false };
-        }
-
-        return {
-            name: task.name || "",
-            completed: Boolean(task.completed)
-        };
+        saveData();
+        renderProjects();
+        if (selectedProjectId) openProject(selectedProjectId);
     });
 
-    function updateProgress() {
+    $("projectList").addEventListener("click", event => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
 
-        const total = tasks.length;
+        const project = projects.find(p => p.id === button.dataset.id);
+        if (!project) return;
 
-        const completed = tasks.filter(
-            task => task.completed
-        ).length;
+        if (button.dataset.action === "open") openProject(project.id);
+        if (button.dataset.action === "edit") startEditing(project);
 
-        const pending = total - completed;
-
-        const percentage = total === 0
-            ? 0
-            : Math.round((completed / total) * 100);
-
-        if (totalTasks) totalTasks.textContent = total;
-
-        if (completedTasks) {
-            completedTasks.textContent = completed;
+        if (button.dataset.action === "delete") {
+            if (!confirm(`Delete "${project.name}"?`)) return;
+            deleteProject(project.id);
         }
+    });
 
-        if (pendingTasks) pendingTasks.textContent = pending;
-
-        if (progressFill) {
-            progressFill.style.width = percentage + "%";
-        }
-
-        if (progressText) {
-            progressText.textContent =
-                percentage + "% Completed";
-        }
-    }
-
-    function displayTasks() {
-
-        if (!taskList) {
-            updateProgress();
-            return;
-        }
-
-        taskList.innerHTML = "";
-
-        if (tasks.length === 0) {
-            taskList.textContent = "No tasks yet. Add your first task!";
-        }
-
-        tasks.forEach((task, index) => {
-
-            const item = document.createElement("div");
-            item.className = "task-item";
-
-            const checkbox = document.createElement("input");
-            checkbox.type = "checkbox";
-            checkbox.checked = task.completed;
-
-            checkbox.addEventListener("change", () => {
-
-                tasks[index].completed = checkbox.checked;
-
-                saveData("tasks", tasks);
-
-                displayTasks();
-
-            });
-
-            const label = document.createElement("span");
-            label.textContent = task.name;
-
-            if (task.completed) {
-                label.style.textDecoration = "line-through";
-                label.style.opacity = "0.6";
-            }
-
-            const deleteBtn = document.createElement("button");
-            deleteBtn.textContent = "Delete";
-
-            deleteBtn.addEventListener("click", () => {
-
-                tasks.splice(index, 1);
-
-                saveData("tasks", tasks);
-
-                displayTasks();
-
-            });
-
-            item.appendChild(checkbox);
-            item.appendChild(label);
-            item.appendChild(deleteBtn);
-
-            taskList.appendChild(item);
-
+    function deleteProject(id) {
+        projects = projects.filter(p => p.id !== id);
+        tasks.forEach(t => {
+            if (t.projectId === id) t.projectId = null;
         });
 
-        updateProgress();
+        if (selectedProjectId === id) {
+            selectedProjectId = null;
+            $("projectDetails").hidden = true;
+        }
+
+        if (editingProjectId === id) {
+            editingProjectId = null;
+            $("addProjectBtn").textContent = "+ Add Project";
+        }
+
+        saveData();
+        renderProjects();
+        renderTasks();
     }
 
-    function addTask() {
+    $("closeProjectBtn").addEventListener("click", () => {
+        $("projectDetails").hidden = true;
+        selectedProjectId = null;
+    });
 
-        if (!taskInput) return;
+    $("editProjectBtn").addEventListener("click", () => {
+        const project = projects.find(p => p.id === selectedProjectId);
+        if (project) startEditing(project);
+    });
 
-        const name = taskInput.value.trim();
+    $("deleteCurrentProjectBtn").addEventListener("click", () => {
+        const project = projects.find(p => p.id === selectedProjectId);
+        if (project && confirm(`Delete "${project.name}"?`)) {
+            deleteProject(project.id);
+        }
+    });
 
-        if (!name) {
-            alert("Please enter a task.");
+    $("addTaskBtn").addEventListener("click", () => {
+        const text = $("taskInput").value.trim();
+        if (!text) {
+            alert("Please enter a task first.");
             return;
         }
 
         tasks.push({
-            name: name,
-            completed: false
+            id: makeId(),
+            text,
+            completed: false,
+            projectId: $("taskProjectSelect").value || null
         });
 
-        saveData("tasks", tasks);
+        $("taskInput").value = "";
+        saveData();
+        renderTasks();
+        if (selectedProjectId) renderProjectTasks();
+    });
 
-        taskInput.value = "";
+    function handleTaskAction(event) {
+        const checkbox = event.target.closest("input[data-task-check]");
+        const deleteButton = event.target.closest("button[data-task-delete]");
 
-        displayTasks();
-    }
-
-    if (addTaskBtn) {
-        addTaskBtn.addEventListener("click", addTask);
-    }
-
-    if (taskInput) {
-        taskInput.addEventListener("keydown", event => {
-            if (event.key === "Enter") addTask();
-        });
-    }
-
-    displayTasks();
-
-
-    // =====================================
-    // 5. OLOSTEP AI CONTEXT RECOVERY
-    // =====================================
-
-    const recoverBtn = document.getElementById("recoverBtn");
-
-    const recoveryStatus = document.getElementById("recoveryStatus");
-
-    const recoveryResults = document.getElementById("recoveryResults");
-
-
-    function showStatus(message, isError = false) {
-
-        if (!recoveryStatus) return;
-
-        recoveryStatus.textContent = message;
-
-        recoveryStatus.style.color = isError
-            ? "#ff7777"
-            : "#b8a7ff";
-    }
-
-
-    function displayResources(resources) {
-
-        if (!recoveryResults) return;
-
-        recoveryResults.innerHTML = "";
-
-        if (!Array.isArray(resources) || resources.length === 0) {
-
-            recoveryResults.textContent =
-                "No resources found. Try describing your unfinished work differently.";
-
+        if (event.type === "change" && checkbox) {
+            const task = tasks.find(t => t.id === checkbox.dataset.taskCheck);
+            if (task) task.completed = checkbox.checked;
+        } else if (event.type === "click" && deleteButton) {
+            tasks = tasks.filter(t => t.id !== deleteButton.dataset.taskDelete);
+        } else {
             return;
         }
 
-        resources.forEach(resource => {
+        saveData();
+        renderTasks();
+        if (selectedProjectId) renderProjectTasks();
+    }
 
-            const card = document.createElement("div");
+    $("taskList").addEventListener("change", handleTaskAction);
+    $("taskList").addEventListener("click", handleTaskAction);
+    $("projectTaskList").addEventListener("change", handleTaskAction);
+    $("projectTaskList").addEventListener("click", handleTaskAction);
 
-            card.className = "card";
-
-            const title = document.createElement("h3");
-
-            title.textContent =
-                resource.title || "Useful Resource";
-
-            const description = document.createElement("p");
-
-            description.textContent =
-                resource.description || "Explore this resource.";
-
-            card.appendChild(title);
-            card.appendChild(description);
-
-            if (resource.url) {
-
-                try {
-
-                    const url = new URL(resource.url);
-
-                    if (
-                        url.protocol === "https:" ||
-                        url.protocol === "http:"
-                    ) {
-
-                        const link = document.createElement("a");
-
-                        link.href = url.href;
-                        link.textContent = "Open Resource";
-                        link.target = "_blank";
-                        link.rel = "noopener noreferrer";
-
-                        card.appendChild(link);
-
-                    }
-
-                } catch (error) {
-
-                    console.warn("Invalid resource URL.");
-
-                }
-            }
-
-            recoveryResults.appendChild(card);
-
+    const startBtn = $("startBtn");
+    if (startBtn) {
+        startBtn.addEventListener("click", () => {
+            $("recoverySection").scrollIntoView({ behavior: "smooth" });
         });
     }
 
+    $("dashboardRecoverBtn").addEventListener("click", () => {
+        $("recoverySection").scrollIntoView({ behavior: "smooth" });
+    });
 
-    async function recoverWork() {
-
-        if (!recoveryInput) {
-            showStatus("Recovery input field was not found.", true);
-            return;
-        }
-
-        const task = recoveryInput.value.trim();
+    $("recoverBtn").addEventListener("click", async () => {
+        const input = $("recoveryInput");
+        const button = $("recoverBtn");
+        const status = $("recoveryStatus");
+        const results = $("recoveryResults");
+        const task = input.value.trim();
 
         if (!task) {
-            showStatus("Please describe your unfinished work.", true);
-            recoveryInput.focus();
+            status.textContent = "Please describe your unfinished work first.";
             return;
         }
 
-        if (task.length > 500) {
-            showStatus("Please keep your description under 500 characters.", true);
-            return;
-        }
-
-        recoverBtn.disabled = true;
-
-        if (recoveryResults) {
-            recoveryResults.innerHTML = "";
-        }
-
-        showStatus("ReStart AI is recovering your work...");
-
-        const controller = new AbortController();
-
-        const timeout = setTimeout(() => {
-            controller.abort();
-        }, 35000);
+        button.disabled = true;
+        button.textContent = "Recovering your work...";
+        status.textContent = "Magic Star is working on your recovery plan...";
+        results.textContent = "";
 
         try {
-
             const response = await fetch("/api/recover", {
-
                 method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    task: task
-                }),
-
-                signal: controller.signal
-
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ task })
             });
 
-            // Read response as text first.
-            // This avoids Unexpected end of JSON input.
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Recovery failed.");
 
-            const rawResponse = await response.text();
-
-            let data;
-
-            try {
-
-                data = JSON.parse(rawResponse);
-
-            } catch (error) {
-
-                throw new Error(
-                    "The server returned an invalid response. Check the backend terminal."
-                );
-
-            }
-
-            if (!response.ok || !data.success) {
-
-                throw new Error(
-                    data.error || "Work recovery failed."
-                );
-
-            }
-
-            showStatus(
-                data.message || "Your recovery resources are ready!"
-            );
-
-            displayResources(data.resources);
-
+            results.textContent = data.plan || "No recovery plan was returned.";
+            status.textContent = "Your recovery plan is ready! ✨";
         } catch (error) {
-
-            console.error("Recovery error:", error);
-
-            if (error.name === "AbortError") {
-
-                showStatus(
-                    "The recovery request timed out. Please try again.",
-                    true
-                );
-
-            } else {
-
-                showStatus(
-                    error.message || "Unable to recover your work.",
-                    true
-                );
-
-            }
-
+            console.error(error);
+            status.textContent = error.message || "Something went wrong. Please try again.";
         } finally {
-
-            clearTimeout(timeout);
-
-            if (recoverBtn) {
-                recoverBtn.disabled = false;
-            }
-
+            button.disabled = false;
+            button.textContent = "Recover My Work";
         }
-    }
+    });
 
-    if (recoverBtn) {
-        recoverBtn.addEventListener("click", recoverWork);
-    }
-
-    console.log("ReStart AI JavaScript loaded successfully!");
-
+    saveData();
+    renderProjects();
+    renderTasks();
 });

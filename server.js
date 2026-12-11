@@ -2,25 +2,29 @@
 const express = require("express");
 const dotenv = require("dotenv");
 const path = require("path");
+const Groq = require("groq-sdk");
 
 dotenv.config({ path: path.join(__dirname, ".env") });
 
 const app = express();
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 
-app.use(express.json());
+app.use(express.json({ limit: "10kb" }));
 app.use(express.static(__dirname));
+
+const groq = process.env.GROQ_API_KEY
+    ? new Groq({ apiKey: process.env.GROQ_API_KEY })
+    : null;
 
 app.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// Gemini AI Context Recovery
 app.post("/api/recover", async (req, res) => {
     try {
-        const { task } = req.body;
+        const { task } = req.body || {};
 
-        if (!task || typeof task !== "string" || !task.trim()) {
+        if (typeof task !== "string" || !task.trim()) {
             return res.status(400).json({
                 error: "Please describe your unfinished work."
             });
@@ -32,82 +36,90 @@ app.post("/api/recover", async (req, res) => {
             });
         }
 
-        const apiKey = process.env.GEMINI_API_KEY;
-
-        if (!apiKey) {
+        if (!groq) {
             return res.status(500).json({
-                error: "Gemini API key is missing."
+                error: "Groq API key is missing. Check your .env file."
             });
         }
 
-        const prompt = `
-You are ReStart AI, an intelligent productivity assistant.
+        const completion = await groq.chat.completions.create({
+            model: "openai/gpt-oss-120b",
+            messages: [
+                {
+                    role: "system",
+                    content: `
+You are ReStart AI, a helpful project recovery assistant.
 
-A user has unfinished work and needs help continuing.
+Help users resume unfinished projects using only the information they provide.
 
-Their description:
-${task}
+IMPORTANT RULES:
+- Never invent project details or completed work.
+- Never guess the meaning of abbreviations.
+- Never invent deadlines, progress or requirements.
+- Identify missing information honestly.
+- Give advice relevant to the actual project.
+- If the technology is unknown, do not assume a programming language.
+- Do not recommend unrelated tools or resources.
+- Prefer simple, achievable actions.
+- Keep the answer concise and encouraging.
 
-Generate a personalized recovery plan containing:
+Use these headings:
 
-1. Understanding of their unfinished work.
-2. Five practical steps to continue.
-3. The most important next action.
-4. Helpful learning resources or documentation suggestions.
+YOUR PROJECT AT A GLANCE
+Summarise what the user actually told you.
+Mention anything important that is unknown.
 
-Be clear, supportive and practical.
-Return plain text with headings.
-`;
+YOUR RECOVERY ROADMAP
+Give up to five relevant, practical steps.
+Avoid generic advice.
 
-        const response = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
-            encodeURIComponent(apiKey),
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
+YOUR NEXT BEST ACTION
+Give exactly one immediate action.
+
+HELPFUL RESOURCES
+Suggest only resources relevant to the described project.
+Do not invent URLs. If no resource is necessary, say so.
+
+A LITTLE REMINDER
+End with one short encouraging sentence.
+
+FORMATTING:
+- Plain text only.
+- Use separate lines between sections.
+- Use numbered steps.
+- No Markdown tables or code blocks.
+- No unnecessary backslashes or HTML entities.
+`
                 },
-                body: JSON.stringify({
-                    contents: [{
-                        parts: [{ text: prompt }]
-                    }]
-                })
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            console.error("Gemini error:", data);
-
-            return res.status(502).json({
-                error: "Gemini AI failed. Check your API key and model access."
-            });
-        }
+                {
+                    role: "user",
+                    content: `My unfinished work:\n${task.trim()}`
+                }
+            ],
+            temperature: 0.4,
+            max_completion_tokens: 1400
+        });
 
         const plan =
-            data.candidates?.[0]?.content?.parts
-                ?.map(part => part.text || "")
-                .join("\n")
-                .trim();
+            completion.choices?.[0]?.message?.content?.trim();
 
         if (!plan) {
             return res.status(502).json({
-                error: "Gemini did not generate a recovery plan."
+                error: "Groq did not generate a recovery plan."
             });
         }
 
         return res.json({
             success: true,
             message: "Context recovery completed!",
-            plan: plan
+            plan
         });
 
     } catch (error) {
-        console.error("Recovery error:", error);
+        console.error("Groq recovery error:", error.message);
 
         return res.status(500).json({
-            error: "Unable to connect to Gemini AI."
+            error: "Unable to generate a recovery plan. Please try again."
         });
     }
 });
@@ -116,6 +128,6 @@ app.listen(PORT, () => {
     console.log("--------------------------------");
     console.log("ReStart AI server is running!");
     console.log(`Website: http://localhost:${PORT}`);
-    console.log("Gemini AI integration ready.");
+    console.log("Groq AI integration ready.");
     console.log("--------------------------------");
 });
