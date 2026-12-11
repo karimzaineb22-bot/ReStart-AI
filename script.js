@@ -10,7 +10,6 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const current = JSON.parse(localStorage.getItem(newKey));
             if (Array.isArray(current)) return current;
-
             const old = JSON.parse(localStorage.getItem(oldKey));
             return Array.isArray(old) ? old : [];
         } catch {
@@ -23,16 +22,16 @@ document.addEventListener("DOMContentLoaded", () => {
     let selectedProjectId = null;
     let editingProjectId = null;
 
-    projects = projects.map(project =>
-        typeof project === "string"
-            ? { id: makeId(), name: project, description: "", status: "Not Started" }
-            : project
+    projects = projects.map(p =>
+        typeof p === "string"
+            ? { id: makeId(), name: p, description: "", status: "Not Started" }
+            : p
     );
 
-    tasks = tasks.map(task =>
-        typeof task === "string"
-            ? { id: makeId(), text: task, completed: false, projectId: null }
-            : task
+    tasks = tasks.map(t =>
+        typeof t === "string"
+            ? { id: makeId(), text: t, completed: false, projectId: null }
+            : t
     );
 
     function saveData() {
@@ -41,10 +40,39 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, char => ({
+        return String(value ?? "").replace(/[&<>"']/g, c => ({
             "&": "&amp;", "<": "&lt;", ">": "&gt;",
             '"': "&quot;", "'": "&#39;"
-        })[char]);
+        })[c]);
+    }
+
+    function buildProjectContext() {
+        return {
+            summary: {
+                totalProjects: projects.length,
+                totalTasks: tasks.length,
+                completedTasks: tasks.filter(t => t.completed).length,
+                pendingTasks: tasks.filter(t => !t.completed).length
+            },
+            projects: projects.map(project => ({
+                id: project.id,
+                name: project.name,
+                description: project.description,
+                status: project.status,
+                tasks: tasks
+                    .filter(t => t.projectId === project.id)
+                    .map(t => ({
+                        text: t.text,
+                        completed: t.completed
+                    }))
+            })),
+            generalTasks: tasks
+                .filter(t => !t.projectId)
+                .map(t => ({
+                    text: t.text,
+                    completed: t.completed
+                }))
+        };
     }
 
     function renderProjects() {
@@ -63,9 +91,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 <p>${escapeHTML(project.description || "No description added yet.")}</p>
                 <span class="project-status">${escapeHTML(project.status)}</span>
                 <div>
-                    <button class="open-btn" data-action="open" data-id="${escapeHTML(project.id)}">Open</button>
-                    <button class="edit-btn" data-action="edit" data-id="${escapeHTML(project.id)}">Edit</button>
-                    <button class="delete-btn" data-action="delete" data-id="${escapeHTML(project.id)}">Delete</button>
+                    <button data-action="open" data-id="${escapeHTML(project.id)}">Open</button>
+                    <button data-action="edit" data-id="${escapeHTML(project.id)}">Edit</button>
+                    <button data-action="delete" data-id="${escapeHTML(project.id)}">Delete</button>
                 </div>`;
             list.appendChild(card);
         });
@@ -87,7 +115,7 @@ document.addEventListener("DOMContentLoaded", () => {
             select.appendChild(option);
         });
 
-        if (projects.some(project => project.id === previous)) {
+        if (projects.some(p => p.id === previous)) {
             select.value = previous;
         }
     }
@@ -102,19 +130,23 @@ document.addEventListener("DOMContentLoaded", () => {
             const project = projects.find(p => p.id === task.projectId);
             const item = document.createElement("div");
             item.className = "task-item";
+
             item.innerHTML = `
                 <input type="checkbox" data-task-check="${escapeHTML(task.id)}" ${task.completed ? "checked" : ""}>
                 <span class="${task.completed ? "completed-task" : ""}">
                     ${escapeHTML(task.text)}
                     ${project ? `<small> · ${escapeHTML(project.name)}</small>` : ""}
                 </span>
-                <button class="delete-btn" data-task-delete="${escapeHTML(task.id)}">Delete</button>`;
+                <button data-task-delete="${escapeHTML(task.id)}">Delete</button>`;
+
             list.appendChild(item);
         });
 
         const completed = tasks.filter(t => t.completed).length;
         const pending = tasks.length - completed;
-        const percentage = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+        const percentage = tasks.length
+            ? Math.round(completed / tasks.length * 100)
+            : 0;
 
         $("totalTasks").textContent = tasks.length;
         $("completedTasks").textContent = completed;
@@ -132,7 +164,8 @@ document.addEventListener("DOMContentLoaded", () => {
         selectedProjectId = id;
         $("projectDetails").hidden = false;
         $("detailProjectName").textContent = project.name;
-        $("detailProjectDescription").textContent = project.description || "No description added yet.";
+        $("detailProjectDescription").textContent =
+            project.description || "No description added yet.";
         $("detailProjectStatus").textContent = project.status;
 
         renderProjectTasks();
@@ -156,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
             item.innerHTML = `
                 <input type="checkbox" data-task-check="${escapeHTML(task.id)}" ${task.completed ? "checked" : ""}>
                 <span class="${task.completed ? "completed-task" : ""}">${escapeHTML(task.text)}</span>
-                <button class="delete-btn" data-task-delete="${escapeHTML(task.id)}">Delete</button>`;
+                <button data-task-delete="${escapeHTML(task.id)}">Delete</button>`;
             container.appendChild(item);
         });
     }
@@ -173,6 +206,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     $("addProjectBtn").addEventListener("click", () => {
         const name = $("projectName").value.trim();
+
         if (!name) {
             alert("Please enter a project name.");
             return;
@@ -209,8 +243,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (button.dataset.action === "open") openProject(project.id);
         if (button.dataset.action === "edit") startEditing(project);
 
-        if (button.dataset.action === "delete") {
-            if (!confirm(`Delete "${project.name}"?`)) return;
+        if (button.dataset.action === "delete" &&
+            confirm(`Delete "${project.name}"?`)) {
             deleteProject(project.id);
         }
     });
@@ -253,24 +287,44 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    function addTask(text, projectId = null) {
+        const cleanText = String(text || "").trim();
+        if (!cleanText) return false;
+
+        const duplicate = tasks.some(t =>
+            t.text.toLowerCase() === cleanText.toLowerCase() &&
+            t.projectId === projectId
+        );
+
+        if (duplicate) {
+            alert("This task is already in your task list.");
+            return false;
+        }
+
+        tasks.push({
+            id: makeId(),
+            text: cleanText,
+            completed: false,
+            projectId
+        });
+
+        saveData();
+        renderTasks();
+        if (selectedProjectId) renderProjectTasks();
+        return true;
+    }
+
     $("addTaskBtn").addEventListener("click", () => {
         const text = $("taskInput").value.trim();
+
         if (!text) {
             alert("Please enter a task first.");
             return;
         }
 
-        tasks.push({
-            id: makeId(),
-            text,
-            completed: false,
-            projectId: $("taskProjectSelect").value || null
-        });
-
-        $("taskInput").value = "";
-        saveData();
-        renderTasks();
-        if (selectedProjectId) renderProjectTasks();
+        if (addTask(text, $("taskProjectSelect").value || null)) {
+            $("taskInput").value = "";
+        }
     });
 
     function handleTaskAction(event) {
@@ -296,6 +350,51 @@ document.addEventListener("DOMContentLoaded", () => {
     $("projectTaskList").addEventListener("change", handleTaskAction);
     $("projectTaskList").addEventListener("click", handleTaskAction);
 
+    function showSuggestedTasks(suggestions, projectId) {
+        let container = $("suggestedTaskList");
+
+        if (!container) {
+            container = document.createElement("div");
+            container.id = "suggestedTaskList";
+            $("recoveryResults").insertAdjacentElement("afterend", container);
+        }
+
+        container.innerHTML = "";
+
+        if (!Array.isArray(suggestions) || !suggestions.length) return;
+
+        const heading = document.createElement("h3");
+        heading.textContent = "🌱 Suggested tasks";
+        container.appendChild(heading);
+
+        suggestions.forEach(suggestion => {
+            const text = typeof suggestion === "string"
+                ? suggestion
+                : suggestion.text;
+
+            if (!text || typeof text !== "string") return;
+
+            const card = document.createElement("div");
+            card.className = "task-item";
+
+            const description = document.createElement("span");
+            description.textContent = text;
+
+            const button = document.createElement("button");
+            button.textContent = "＋ Add to My Tasks";
+
+            button.addEventListener("click", () => {
+                if (addTask(text, projectId)) {
+                    button.textContent = "✓ Added!";
+                    button.disabled = true;
+                }
+            });
+
+            card.append(description, button);
+            container.appendChild(card);
+        });
+    }
+
     const startBtn = $("startBtn");
     if (startBtn) {
         startBtn.addEventListener("click", () => {
@@ -312,33 +411,51 @@ document.addEventListener("DOMContentLoaded", () => {
         const button = $("recoverBtn");
         const status = $("recoveryStatus");
         const results = $("recoveryResults");
-        const task = input.value.trim();
+        const request = input.value.trim();
 
-        if (!task) {
+        if (!request) {
             status.textContent = "Please describe your unfinished work first.";
             return;
         }
 
         button.disabled = true;
         button.textContent = "Recovering your work...";
-        status.textContent = "Magic Star is working on your recovery plan...";
+        status.textContent = "Magic Star is preparing your plan...";
         results.textContent = "";
+
+        const oldSuggestions = $("suggestedTaskList");
+        if (oldSuggestions) oldSuggestions.innerHTML = "";
+
+        const matchingProject = projects.find(p =>
+            request.toLowerCase().includes(p.name.toLowerCase())
+        );
+
+        const projectId =
+            matchingProject?.id ||
+            $("taskProjectSelect").value ||
+            null;
 
         try {
             const response = await fetch("/api/recover", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ task })
+                body: JSON.stringify({
+                    task: request,
+                    context: buildProjectContext()
+                })
             });
 
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || "Recovery failed.");
 
             results.textContent = data.plan || "No recovery plan was returned.";
+
+            showSuggestedTasks(data.suggestedTasks, projectId);
             status.textContent = "Your recovery plan is ready! ✨";
         } catch (error) {
             console.error(error);
-            status.textContent = error.message || "Something went wrong. Please try again.";
+            status.textContent =
+                error.message || "Something went wrong. Please try again.";
         } finally {
             button.disabled = false;
             button.textContent = "Recover My Work";

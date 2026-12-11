@@ -1,46 +1,39 @@
 
-const express = require("express");
-const dotenv = require("dotenv");
-const path = require("path");
-const Groq = require("groq-sdk");
+require("dotenv").config();
 
-dotenv.config({ path: path.join(__dirname, ".env") });
+const express = require("express");
+const Groq = require("groq-sdk");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(express.json({ limit: "10kb" }));
-app.use(express.static(__dirname));
-
-const groq = process.env.GROQ_API_KEY
-    ? new Groq({ apiKey: process.env.GROQ_API_KEY })
-    : null;
-
-app.get("/", (req, res) => {
-    res.sendFile(path.join(__dirname, "index.html"));
+const groq = new Groq({
+    apiKey: process.env.GROQ_API_KEY
 });
+
+app.use(express.json({ limit: "50kb" }));
+app.use(express.static(__dirname));
 
 app.post("/api/recover", async (req, res) => {
     try {
-        const { task } = req.body || {};
+        const { task, context } = req.body || {};
 
-        if (typeof task !== "string" || !task.trim()) {
+        if (!task || typeof task !== "string" || !task.trim()) {
             return res.status(400).json({
-                error: "Please describe your unfinished work."
+                error: "Please describe what you want help recovering."
             });
         }
 
         if (task.length > 500) {
             return res.status(400).json({
-                error: "Description must be under 500 characters."
+                error: "Please keep your message under 500 characters."
             });
         }
 
-        if (!groq) {
-            return res.status(500).json({
-                error: "Groq API key is missing. Check your .env file."
-            });
-        }
+        const safeContext =
+            context && typeof context === "object"
+                ? JSON.stringify(context).slice(0, 12000)
+                : "No saved project information was provided.";
 
         const completion = await groq.chat.completions.create({
             model: "openai/gpt-oss-120b",
@@ -48,78 +41,93 @@ app.post("/api/recover", async (req, res) => {
                 {
                     role: "system",
                     content: `
-You are ReStart AI, a helpful project recovery assistant.
+You are Magic Star, the friendly AI assistant inside ReStart AI.
 
-Help users resume unfinished projects using only the information they provide.
+Help users resume their saved projects and tasks.
 
-IMPORTANT RULES:
-- Never invent project details or completed work.
-- Never guess the meaning of abbreviations.
-- Never invent deadlines, progress or requirements.
-- Identify missing information honestly.
-- Give advice relevant to the actual project.
-- If the technology is unknown, do not assume a programming language.
-- Do not recommend unrelated tools or resources.
-- Prefer simple, achievable actions.
-- Keep the answer concise and encouraging.
+Use the actual project and task information supplied.
+Never invent completed tasks or claim suggestions are saved.
+Prioritize existing pending tasks.
+Suggest NEW tasks only when useful.
+Keep advice practical and beginner-friendly.
 
-Use these headings:
+Return ONLY valid JSON in exactly this format:
 
-YOUR PROJECT AT A GLANCE
-Summarise what the user actually told you.
-Mention anything important that is unknown.
+{
+  "plan": "A friendly recovery plan with these headings: YOUR PROJECT AT A GLANCE, WHAT YOU HAVE ALREADY DONE, WHAT IS STILL PENDING, YOUR NEXT BEST ACTION, and A LITTLE REMINDER.",
+  "suggestedTasks": [
+    {
+      "text": "A short, specific new task",
+      "reason": "Why this task would be useful"
+    }
+  ]
+}
 
-YOUR RECOVERY ROADMAP
-Give up to five relevant, practical steps.
-Avoid generic advice.
-
-YOUR NEXT BEST ACTION
-Give exactly one immediate action.
-
-HELPFUL RESOURCES
-Suggest only resources relevant to the described project.
-Do not invent URLs. If no resource is necessary, say so.
-
-A LITTLE REMINDER
-End with one short encouraging sentence.
-
-FORMATTING:
-- Plain text only.
-- Use separate lines between sections.
-- Use numbered steps.
-- No Markdown tables or code blocks.
-- No unnecessary backslashes or HTML entities.
+Rules for suggestedTasks:
+- Return 0 to 5 suggestions.
+- Suggest tasks relevant to the user's actual project.
+- Do not repeat existing tasks, including completed tasks.
+- Do not suggest a task that is already pending.
+- If there is no clear project context, return an empty array.
+- Suggestions are ideas only, not saved tasks.
+- Keep each task short and actionable.
 `
                 },
                 {
                     role: "user",
-                    content: `My unfinished work:\n${task.trim()}`
+                    content: `
+SAVED PROJECTS AND TASKS:
+${safeContext}
+
+USER'S RECOVERY REQUEST:
+${task.trim()}
+`
                 }
             ],
             temperature: 0.4,
-            max_completion_tokens: 1400
+            max_tokens: 1400
         });
 
-        const plan =
-            completion.choices?.[0]?.message?.content?.trim();
+        const raw = completion.choices[0]?.message?.content || "";
 
-        if (!plan) {
-            return res.status(502).json({
-                error: "Groq did not generate a recovery plan."
-            });
+        const cleaned = raw
+            .replace(/^```json\s*/i, "")
+            .replace(/^```\s*/, "")
+            .replace(/\s*```$/, "")
+            .trim();
+
+        const result = JSON.parse(cleaned);
+
+        if (typeof result.plan !== "string") {
+            throw new Error("AI returned an invalid recovery plan.");
         }
 
-        return res.json({
-            success: true,
-            message: "Context recovery completed!",
-            plan
+        const suggestedTasks = Array.isArray(result.suggestedTasks)
+            ? result.suggestedTasks
+                .filter(item =>
+                    item &&
+                    typeof item.text === "string" &&
+                    item.text.trim()
+                )
+                .slice(0, 5)
+                .map(item => ({
+                    text: item.text.trim(),
+                    reason: typeof item.reason === "string"
+                        ? item.reason
+                        : ""
+                }))
+            : [];
+
+        res.json({
+            plan: result.plan,
+            suggestedTasks
         });
 
     } catch (error) {
-        console.error("Groq recovery error:", error.message);
+        console.error("Recovery error:", error.message);
 
-        return res.status(500).json({
-            error: "Unable to generate a recovery plan. Please try again."
+        res.status(500).json({
+            error: "Magic Star couldn't create your recovery plan. Please try again."
         });
     }
 });
