@@ -1,370 +1,993 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ReStart AI</title>
+    <title>ReStart AI — AI Productivity & Project Recovery</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("restart_theme");
+                if (saved === "dark" || saved === "light") {
+                    document.documentElement.setAttribute("data-theme", saved);
+                }
+            } catch (_) { }
+        })();
+    </script>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
-    <header class="hero">
-        <div class="hero-top">
-            <div>
-                <h1>✨ ReStart AI</h1>
-                <p>Your progress. Your pace. Your next step.</p>
-                <p>Every unfinished idea deserves another chance.</p>
+    <!-- AUTHENTICATION SCREEN -->
+    <section id="authSection" class="auth-shell">
+        <div class="auth-topbar">
+            <div class="brand-lockup">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+                    </svg>
+                </span>
+                <span class="brand-name">ReStart AI</span>
             </div>
-            <div id="userBar" class="user-bar" hidden>
-                <span id="userGreeting" class="user-greeting"></span>
-                <button id="logoutBtn" type="button" class="logout-btn">Log Out</button>
-            </div>
+            <button id="authThemeToggleBtn" type="button" class="btn btn-ghost btn-sm theme-toggle-btn"
+                aria-label="Toggle color theme">
+                <span class="theme-icon-sun" aria-hidden="true">☀</span>
+                <span class="theme-icon-moon" aria-hidden="true">☾</span>
+                <span class="theme-label">Theme</span>
+            </button>
         </div>
-    </header>
 
-    <section id="authSection" class="auth-section">
-        <div class="card auth-card">
-            <h2 id="authTitle">🌸 Welcome to ReStart AI</h2>
-            <p class="auth-subtitle">Log in or create an account to unlock your workspace and Magic Star AI Recovery.</p>
-
-            <div class="auth-tabs" role="tablist">
-                <button type="button" id="loginTabBtn" class="auth-tab active" aria-selected="true">Log In</button>
-                <button type="button" id="registerTabBtn" class="auth-tab" aria-selected="false">Sign Up</button>
+        <div class="auth-container">
+            <div class="auth-intro">
+                <span class="eyebrow-pill">AI Productivity Workspace</span>
+                <h1 id="authTitle">Pick up where you left off, with clarity.</h1>
+                <p class="auth-subtitle">Organize projects, manage tasks across list, Kanban, and calendar views, and
+                    let Magic Star AI help you restart stalled momentum.</p>
+                <div class="auth-highlights">
+                    <div class="auth-highlight-item">
+                        <span class="highlight-dot"></span>
+                        <span>Projects, milestones, notes &amp; attachments in one workspace</span>
+                    </div>
+                    <div class="auth-highlight-item">
+                        <span class="highlight-dot"></span>
+                        <span>List, Kanban board &amp; interactive monthly calendar views</span>
+                    </div>
+                    <div class="auth-highlight-item">
+                        <span class="highlight-dot"></span>
+                        <span>Magic Star AI recovery plans grounded in your real tasks</span>
+                    </div>
+                </div>
             </div>
 
-            <form id="loginForm" class="auth-form">
-                <label class="auth-label" for="loginIdentifier">Username or Email</label>
-                <input id="loginIdentifier" type="text" placeholder="Enter your username or email" autocomplete="username" required>
+            <div class="card auth-card">
+                <div class="auth-tabs" role="tablist">
+                    <button type="button" id="loginTabBtn" class="auth-tab active" aria-selected="true">Log In</button>
+                    <button type="button" id="registerTabBtn" class="auth-tab" aria-selected="false">Sign Up</button>
+                </div>
 
-                <label class="auth-label" for="loginPassword">Password</label>
-                <input id="loginPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+                <form id="loginForm" class="auth-form">
+                    <div class="form-field">
+                        <label class="field-label" for="loginIdentifier">Username or Email</label>
+                        <input id="loginIdentifier" type="text" placeholder="you@example.com" autocomplete="username"
+                            required>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label" for="loginPassword">Password</label>
+                        <input id="loginPassword" type="password" placeholder="Enter your password"
+                            autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" id="loginSubmitBtn" class="btn btn-primary auth-submit">Log In</button>
+                </form>
 
-                <button type="submit" id="loginSubmitBtn" class="auth-submit">Log In</button>
-            </form>
+                <form id="registerForm" class="auth-form" hidden>
+                    <div class="form-field">
+                        <label class="field-label" for="registerUsername">Username</label>
+                        <input id="registerUsername" type="text" placeholder="Choose a username" autocomplete="username"
+                            required>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label" for="registerEmail">Email</label>
+                        <input id="registerEmail" type="email" placeholder="you@example.com" autocomplete="email"
+                            required>
+                    </div>
+                    <div class="form-field">
+                        <label class="field-label" for="registerPassword">Password</label>
+                        <input id="registerPassword" type="password" placeholder="At least 6 characters"
+                            autocomplete="new-password" minlength="6" required>
+                    </div>
+                    <button type="submit" id="registerSubmitBtn" class="btn btn-primary auth-submit">Create
+                        Account</button>
+                </form>
 
-            <form id="registerForm" class="auth-form" hidden>
-                <label class="auth-label" for="registerUsername">Username</label>
-                <input id="registerUsername" type="text" placeholder="Choose a username" autocomplete="username" required>
-
-                <label class="auth-label" for="registerEmail">Email</label>
-                <input id="registerEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
-
-                <label class="auth-label" for="registerPassword">Password</label>
-                <input id="registerPassword" type="password" placeholder="At least 6 characters" autocomplete="new-password" minlength="6" required>
-
-                <button type="submit" id="registerSubmitBtn" class="auth-submit">Create Account</button>
-            </form>
-
-            <p id="authStatus" class="auth-status" aria-live="polite"></p>
+                <p id="authStatus" class="auth-status" aria-live="polite"></p>
+            </div>
         </div>
     </section>
 
-    <main class="container" id="appContainer" hidden>
+    <!-- AUTHENTICATED SAAS SHELL -->
+    <div id="appContainer" class="app-shell" hidden>
+        <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
 
-        <section class="card dashboard-card" id="dashboardSection">
-            <div class="dashboard-header">
-                <div>
-                    <h2>🌼 Welcome back, <span id="dashboardUserName">Friend</span>!</h2>
-                    <p class="dashboard-subtitle">Your personal projects, task momentum, and recent Magic Star recovery sessions.</p>
-                </div>
-                <button id="dashboardRecoverBtn" type="button">✨ Go to AI Recovery</button>
+        <aside id="appSidebar" class="sidebar" aria-label="Workspace navigation">
+            <div class="sidebar-header">
+                <a href="#dashboard" class="brand-lockup sidebar-brand" data-nav="dashboard">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+                        </svg>
+                    </span>
+                    <span class="brand-text">
+                        <span class="brand-name">ReStart AI</span>
+                        <span class="brand-tag">Workspace</span>
+                    </span>
+                </a>
+                <button id="sidebarCollapseBtn" type="button" class="icon-btn sidebar-collapse-btn"
+                    title="Collapse sidebar" aria-label="Collapse sidebar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M15 18l-6-6 6-6" />
+                    </svg>
+                </button>
+                <button id="sidebarMobileCloseBtn" type="button" class="icon-btn sidebar-mobile-close"
+                    aria-label="Close navigation menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                </button>
             </div>
 
-            <div id="taskRemindersPanel" class="reminders-panel">
-                <div class="reminders-header">
+            <nav class="sidebar-nav">
+                <div class="nav-group">
+                    <span class="nav-group-label">Main</span>
+                    <button type="button" class="nav-item active" data-nav="dashboard">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Dashboard</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="projects">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">My Projects</span>
+                        <span class="nav-badge" id="navProjectCount">0</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="tasks">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 11l3 3L22 4" />
+                                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">My Tasks</span>
+                        <span class="nav-badge" id="navTaskCount">0</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="calendar">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="4" width="18" height="18" rx="2" />
+                                <path d="M16 2v4M8 2v4M3 10h18" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Calendar</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="kanban">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="5" height="18" rx="1" />
+                                <rect x="10" y="3" width="5" height="12" rx="1" />
+                                <rect x="17" y="3" width="4" height="15" rx="1" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Kanban Board</span>
+                    </button>
+                </div>
+
+                <div class="nav-group">
+                    <span class="nav-group-label">AI Workspace</span>
+                    <button type="button" class="nav-item" data-nav="ai">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Magic Star AI</span>
+                    </button>
+                    <button type="button" class="nav-item nav-item-disabled" aria-disabled="true"
+                        title="Planned for Phase 4 — AI Project Breakdown is coming soon."
+                        data-tooltip="Planned for Phase 4">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M6 3v12" />
+                                <circle cx="18" cy="6" r="3" />
+                                <circle cx="6" cy="18" r="3" />
+                                <path d="M18 9a9 9 0 0 1-9 9" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">AI Breakdown</span>
+                        <span class="nav-soon">Coming Soon</span>
+                    </button>
+                    <button type="button" class="nav-item nav-item-disabled" aria-disabled="true"
+                        title="Planned for Phase 4 — AI Daily Planner is coming soon."
+                        data-tooltip="Planned for Phase 4">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="M12 7v5l3 2" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Daily Planner</span>
+                        <span class="nav-soon">Coming Soon</span>
+                    </button>
+                    <button type="button" class="nav-item nav-item-disabled" aria-disabled="true"
+                        title="Planned for Phase 4 — AI Weekly Review is coming soon."
+                        data-tooltip="Planned for Phase 4">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M3 3v18h18" />
+                                <path d="M7 14l4-4 4 3 5-6" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Weekly Review</span>
+                        <span class="nav-soon">Coming Soon</span>
+                    </button>
+                </div>
+
+                <div class="nav-group">
+                    <span class="nav-group-label">Personal</span>
+                    <button type="button" class="nav-item" data-nav="notifications">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Notifications</span>
+                        <span class="nav-badge nav-badge-accent" id="navUnreadCount" hidden>0</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="insights">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M18 20V10M12 20V4M6 20v-6" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Progress &amp; Insights</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="settings">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3" />
+                                <path
+                                    d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                            </svg>
+                        </span>
+                        <span class="nav-label">Settings</span>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer" id="userBar">
+                <div class="user-chip">
+                    <span class="user-avatar" id="sidebarUserAvatar">R</span>
+                    <div class="user-chip-meta">
+                        <span id="userGreeting" class="user-greeting">Friend</span>
+                        <span id="sidebarUserEmail" class="user-email">Workspace</span>
+                    </div>
+                </div>
+                <button id="logoutBtn" type="button" class="btn btn-ghost btn-sm logout-btn">Log Out</button>
+            </div>
+        </aside>
+
+        <div class="workspace-frame">
+            <header class="app-topbar">
+                <div class="topbar-left">
+                    <button id="mobileNavBtn" type="button" class="icon-btn mobile-nav-btn"
+                        aria-label="Open navigation menu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 12h18M3 6h18M3 18h18" />
+                        </svg>
+                    </button>
                     <div>
-                        <h3>⏰ Task Reminders</h3>
-                        <p id="remindersSummaryText" class="reminders-summary">All caught up! No tasks due today or overdue.</p>
+                        <h2 id="topbarTitle" class="topbar-title">Dashboard</h2>
+                        <p id="topbarSubtitle" class="topbar-subtitle">Overview of your projects, tasks, and recovery
+                            momentum</p>
                     </div>
-                    <button id="enableNotificationsBtn" type="button" class="small-btn ghost-btn">🔔 Enable Browser Reminders</button>
                 </div>
-                <div id="remindersList" class="reminders-list"></div>
-            </div>
-
-            <div class="summary-grid">
-                <div class="summary-card summary-lavender">
-                    <span class="summary-label">Total Projects</span>
-                    <strong class="summary-value" id="projectCount">0</strong>
+                <div class="topbar-actions">
+                    <button id="topbarQuickTaskBtn" type="button" class="btn btn-primary btn-sm">+ New Task</button>
+                    <button id="topbarNotifBtn" type="button" class="icon-btn notif-shortcut-btn" title="Notifications"
+                        aria-label="Open notifications">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
+                        <span id="topbarNotifDot" class="notif-dot" hidden></span>
+                    </button>
+                    <button id="themeToggleBtn" type="button" class="btn btn-ghost btn-sm theme-toggle-btn"
+                        aria-label="Toggle light and dark theme">
+                        <span class="theme-icon-sun" aria-hidden="true">☀</span>
+                        <span class="theme-icon-moon" aria-hidden="true">☾</span>
+                        <span class="theme-label">Theme</span>
+                    </button>
                 </div>
-                <div class="summary-card summary-mint">
-                    <span class="summary-label">Completed Tasks</span>
-                    <strong class="summary-value" id="dashboardCompletedCount">0</strong>
-                </div>
-                <div class="summary-card summary-peach">
-                    <span class="summary-label">Pending Tasks</span>
-                    <strong class="summary-value" id="pendingCount">0</strong>
-                </div>
-                <div class="summary-card summary-yellow">
-                    <span class="summary-label">Recovery Streak</span>
-                    <strong class="summary-value" id="recoveryStreak">0 days</strong>
-                </div>
-            </div>
+            </header>
 
-            <div class="dashboard-grid">
-                <div class="dashboard-panel">
-                    <h3>🌷 Personal Project Tracker</h3>
-                    <div id="dashboardProjectTracker" class="tracker-list"></div>
-                </div>
-                <div class="dashboard-panel">
-                    <h3>✅ Personal Task Tracker</h3>
-                    <div id="dashboardTaskTracker" class="tracker-list"></div>
-                </div>
-            </div>
+            <main class="app-main">
 
-            <div class="dashboard-timelines">
-                <h3>📅 Project Timelines</h3>
-                <div id="dashboardTimelines" class="timeline-list"></div>
-            </div>
-
-            <div class="dashboard-recoveries">
-                <h3>✨ Recent AI Recovery Sessions</h3>
-                <div id="recentRecoveries" class="recovery-history-list"></div>
-            </div>
-        </section>
-
-        <section class="card" id="projectsSection">
-            <h2>🌷 My Projects</h2>
-            <input id="projectName" placeholder="Project name">
-            <textarea id="projectDescription" placeholder="What is this project about?"></textarea>
-
-            <div class="project-form-grid">
-                <div>
-                    <label class="field-label" for="projectCategory">Category</label>
-                    <select id="projectCategory">
-                        <option value="Work">Work</option>
-                        <option value="Study">Study</option>
-                        <option value="Personal" selected>Personal</option>
-                        <option value="Coding">Coding</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="field-label" for="projectPriority">Priority</label>
-                    <select id="projectPriority">
-                        <option value="Low">Low</option>
-                        <option value="Medium" selected>Medium</option>
-                        <option value="High">High</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="field-label" for="projectStatus">Status</label>
-                    <select id="projectStatus">
-                        <option>Not Started</option>
-                        <option>In Progress</option>
-                        <option>Paused</option>
-                        <option>Completed</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="field-label" for="projectStartDate">Start Date</label>
-                    <input id="projectStartDate" type="date">
-                </div>
-                <div>
-                    <label class="field-label" for="projectDeadline">Target Deadline</label>
-                    <input id="projectDeadline" type="date">
-                </div>
-            </div>
-
-            <label class="field-label" for="projectNotes">Project Notes (optional)</label>
-            <textarea id="projectNotes" placeholder="Add research links, ideas, or reminders..."></textarea>
-
-            <div class="project-form-actions">
-                <button id="addProjectBtn" type="button">+ Add Project</button>
-                <button id="cancelEditProjectBtn" type="button" class="ghost-btn" hidden>Cancel Edit</button>
-            </div>
-
-            <div class="project-filter-tabs" role="tablist">
-                <button type="button" id="activeProjectsTab" class="filter-tab active" aria-selected="true">
-                    Active Projects (<span id="activeProjectsCount">0</span>)
-                </button>
-                <button type="button" id="archivedProjectsTab" class="filter-tab" aria-selected="false">
-                    Archived Projects (<span id="archivedProjectsCount">0</span>)
-                </button>
-            </div>
-
-            <div id="projectList"></div>
-        </section>
-
-        <section class="card" id="projectDetails" hidden>
-            <div class="detail-top-actions">
-                <button id="closeProjectBtn" type="button" class="ghost-btn">← Back</button>
-                <div class="detail-action-group">
-                    <button id="editProjectBtn" type="button">Edit Project</button>
-                    <button id="archiveCurrentProjectBtn" type="button" class="ghost-btn">Archive</button>
-                    <button id="deleteCurrentProjectBtn" type="button" class="danger-btn">Delete Project</button>
-                </div>
-            </div>
-
-            <h2 id="detailProjectName"></h2>
-            <div id="detailProjectBadges" class="badge-row"></div>
-            <p id="detailProjectDescription"></p>
-            <p id="detailProjectTimeline" class="detail-timeline-text"></p>
-
-            <div class="detail-subsection">
-                <h3>🏁 Milestones</h3>
-                <div class="milestone-progress-wrap">
-                    <div class="mini-progress-bar" id="projectMilestoneProgressBar">
-                        <div class="mini-progress-fill" id="projectMilestoneProgressFill"></div>
-                    </div>
-                    <span id="projectMilestoneProgressText" class="milestone-progress-text">0/0 milestones (0%)</span>
-                </div>
-                <div class="inline-input-row">
-                    <input id="newMilestoneInput" placeholder="Add a milestone...">
-                    <button id="addMilestoneBtn" type="button">+ Add Milestone</button>
-                </div>
-                <div id="projectMilestoneList" class="milestone-list"></div>
-            </div>
-
-            <div class="detail-subsection">
-                <h3>🗒️ Project Notes</h3>
-                <textarea id="detailProjectNotes" placeholder="Write project notes here..."></textarea>
-                <div class="notes-actions">
-                    <button id="saveProjectNotesBtn" type="button">Save Notes</button>
-                    <span id="projectNotesStatus" class="inline-status"></span>
-                </div>
-            </div>
-
-            <div class="detail-subsection">
-                <h3>📎 Attachments</h3>
-                <div class="inline-input-row">
-                    <input id="projectAttachmentInput" type="file">
-                    <button id="uploadAttachmentBtn" type="button">Upload File</button>
-                </div>
-                <p id="attachmentStatus" class="inline-status"></p>
-                <div id="projectAttachmentList" class="attachment-list"></div>
-            </div>
-
-            <div class="detail-subsection">
-                <h3>📝 Linked Tasks</h3>
-                <div id="projectTaskList"></div>
-            </div>
-        </section>
-
-        <section class="card" id="tasksSection">
-            <div class="tasks-section-header">
-                <h2>📝 My Tasks</h2>
-                <button id="openNewTaskModalBtn" type="button">+ New Detailed Task</button>
-            </div>
-
-            <div class="task-quick-add">
-                <input id="taskInput" placeholder="Quick add a task...">
-                <select id="taskProjectSelect">
-                    <option value="">General task</option>
-                </select>
-                <button id="addTaskBtn" type="button">Add Task</button>
-            </div>
-
-            <div class="task-filter-bar">
-                <input id="taskSearchInput" type="search" placeholder="Search tasks by keyword...">
-                <select id="taskFilterPriority" aria-label="Filter by priority">
-                    <option value="">All Priorities</option>
-                    <option value="Low">Low</option>
-                    <option value="Medium">Medium</option>
-                    <option value="High">High</option>
-                    <option value="Urgent">Urgent</option>
-                </select>
-                <select id="taskFilterCategory" aria-label="Filter by category">
-                    <option value="">All Categories</option>
-                    <option value="Work">Work</option>
-                    <option value="Study">Study</option>
-                    <option value="Personal">Personal</option>
-                    <option value="Coding">Coding</option>
-                    <option value="Other">Other</option>
-                </select>
-                <select id="taskFilterStatus" aria-label="Filter by status">
-                    <option value="">All Statuses</option>
-                    <option value="todo">To Do</option>
-                    <option value="in-progress">In Progress</option>
-                    <option value="done">Done</option>
-                </select>
-                <button id="clearTaskFiltersBtn" type="button" class="small-btn ghost-btn">Clear</button>
-            </div>
-
-            <div class="task-view-switcher" role="tablist">
-                <button type="button" id="taskViewListBtn" class="filter-tab active" aria-selected="true">☰ List View</button>
-                <button type="button" id="taskViewKanbanBtn" class="filter-tab" aria-selected="false">🗂️ Kanban Board</button>
-                <button type="button" id="taskViewCalendarBtn" class="filter-tab" aria-selected="false">📅 Calendar View</button>
-            </div>
-
-            <div id="taskListView">
-                <div id="taskList"></div>
-            </div>
-
-            <div id="taskKanbanView" hidden>
-                <div class="kanban-board">
-                    <div class="kanban-column" data-kanban-status="todo">
-                        <div class="kanban-column-header">
-                            <h3>To Do</h3>
-                            <span class="pill-badge" id="kanbanTodoCount">0</span>
+                <!-- DASHBOARD VIEW -->
+                <section id="dashboardSection" class="view-section" data-view="dashboard">
+                    <div class="card welcome-banner">
+                        <div class="welcome-copy">
+                            <span id="dashboardDate" class="date-pill">Today</span>
+                            <h1>Welcome back, <span id="dashboardUserName">Friend</span></h1>
+                            <p id="dashboardMotivation" class="dashboard-subtitle">Small consistent steps bring stalled
+                                work back to life.</p>
                         </div>
-                        <div class="kanban-dropzone" id="kanbanTodoList" data-kanban-status="todo"></div>
-                    </div>
-                    <div class="kanban-column" data-kanban-status="in-progress">
-                        <div class="kanban-column-header">
-                            <h3>In Progress</h3>
-                            <span class="pill-badge" id="kanbanInProgressCount">0</span>
+                        <div class="welcome-actions">
+                            <button id="dashboardQuickNewTaskBtn" type="button" class="btn btn-secondary">+ Add
+                                Task</button>
+                            <button id="dashboardQuickNewProjectBtn" type="button" class="btn btn-secondary">+ New
+                                Project</button>
+                            <button id="dashboardRecoverBtn" type="button" class="btn btn-primary">Ask Magic Star
+                                AI</button>
                         </div>
-                        <div class="kanban-dropzone" id="kanbanInProgressList" data-kanban-status="in-progress"></div>
                     </div>
-                    <div class="kanban-column" data-kanban-status="done">
-                        <div class="kanban-column-header">
-                            <h3>Done</h3>
-                            <span class="pill-badge" id="kanbanDoneCount">0</span>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-top">
+                                <span class="stat-label">Total Projects</span>
+                                <span class="stat-icon stat-icon-purple" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path
+                                            d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                                    </svg>
+                                </span>
+                            </div>
+                            <strong class="stat-value" id="projectCount">0</strong>
+                            <span class="stat-meta" id="statProjectsMeta">Active workspace projects</span>
                         </div>
-                        <div class="kanban-dropzone" id="kanbanDoneList" data-kanban-status="done"></div>
+                        <div class="stat-card">
+                            <div class="stat-top">
+                                <span class="stat-label">Completed Tasks</span>
+                                <span class="stat-icon stat-icon-green" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M20 6L9 17l-5-5" />
+                                    </svg>
+                                </span>
+                            </div>
+                            <strong class="stat-value" id="dashboardCompletedCount">0</strong>
+                            <span class="stat-meta" id="statCompletedMeta">0% completion rate</span>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-top">
+                                <span class="stat-label">Pending Tasks</span>
+                                <span class="stat-icon stat-icon-amber" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="9" />
+                                        <path d="M12 7v5l3 2" />
+                                    </svg>
+                                </span>
+                            </div>
+                            <strong class="stat-value" id="pendingCount">0</strong>
+                            <span class="stat-meta">Remaining in queue</span>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-top">
+                                <span class="stat-label">Upcoming Deadlines</span>
+                                <span class="stat-icon stat-icon-rose" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                                        <path d="M16 2v4M8 2v4M3 10h18" />
+                                    </svg>
+                                </span>
+                            </div>
+                            <strong class="stat-value" id="upcomingDeadlineCount">0</strong>
+                            <span class="stat-meta" id="statDeadlinesMeta">Due within 7 days or overdue</span>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-top">
+                                <span class="stat-label">Recovery Streak</span>
+                                <span class="stat-icon stat-icon-purple" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+                                    </svg>
+                                </span>
+                            </div>
+                            <strong class="stat-value" id="recoveryStreak">0 days</strong>
+                            <span class="stat-meta">Consecutive AI check-ins</span>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-two-col">
+                        <div class="card panel-card">
+                            <div class="panel-header">
+                                <div>
+                                    <h3>Productivity Overview</h3>
+                                    <p class="panel-sub">Task completion activity across the past 7 days</p>
+                                </div>
+                                <span class="pill-badge badge-purple" id="dashboardCompletionRate">0% done</span>
+                            </div>
+                            <div id="weeklyCompletionChart" class="weekly-chart"></div>
+                            <div class="overview-divider"></div>
+                            <div class="panel-subheader">
+                                <h4>Project Progress</h4>
+                                <button type="button" class="link-btn" data-nav="projects">View all</button>
+                            </div>
+                            <div id="dashboardProjectTracker" class="tracker-list"></div>
+                        </div>
+
+                        <div class="card panel-card">
+                            <div class="panel-header">
+                                <div>
+                                    <h3>Upcoming Tasks</h3>
+                                    <p class="panel-sub">Prioritized by due date and completion status</p>
+                                </div>
+                                <button type="button" class="link-btn" data-nav="tasks">Open Tasks</button>
+                            </div>
+                            <div id="dashboardTaskTracker" class="tracker-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-two-col">
+                        <div class="card panel-card">
+                            <div class="panel-header">
+                                <div>
+                                    <h3>Upcoming Deadlines</h3>
+                                    <p class="panel-sub">Active project timelines sorted by target date</p>
+                                </div>
+                                <button type="button" class="link-btn" data-nav="calendar">Calendar</button>
+                            </div>
+                            <div id="dashboardTimelines" class="timeline-list"></div>
+                        </div>
+
+                        <div class="card panel-card">
+                            <div class="panel-header">
+                                <div>
+                                    <h3>Recent Activity</h3>
+                                    <p class="panel-sub">Latest updated projects, completed tasks &amp; AI sessions</p>
+                                </div>
+                            </div>
+                            <div id="dashboardRecentActivity" class="tracker-list"></div>
+                            <div class="overview-divider"></div>
+                            <div class="panel-subheader">
+                                <h4>Recent AI Recovery Sessions</h4>
+                                <button type="button" class="link-btn" data-nav="ai">Magic Star</button>
+                            </div>
+                            <div id="recentRecoveries" class="recovery-history-list"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PROJECTS VIEW -->
+                <section id="projectsSection" class="view-section" data-view="projects" hidden>
+                    <div class="section-header-bar">
+                        <div>
+                            <h1>My Projects</h1>
+                            <p class="section-sub">Track deadlines, milestones, notes, and attachments for every
+                                initiative.</p>
+                        </div>
+                        <button id="openNewProjectModalBtn" type="button" class="btn btn-primary">+ New Project</button>
+                    </div>
+
+                    <div class="toolbar-row">
+                        <div class="segmented-tabs" role="tablist">
+                            <button type="button" id="activeProjectsTab" class="filter-tab active" aria-selected="true">
+                                Active (<span id="activeProjectsCount">0</span>)
+                            </button>
+                            <button type="button" id="archivedProjectsTab" class="filter-tab" aria-selected="false">
+                                Archived (<span id="archivedProjectsCount">0</span>)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="projectList" class="projects-grid"></div>
+                </section>
+
+                <!-- PROJECT DETAILS VIEW -->
+                <section id="projectDetails" class="view-section" data-view="project-details" hidden>
+                    <div class="card detail-shell">
+                        <div class="detail-top-actions">
+                            <button id="closeProjectBtn" type="button" class="btn btn-ghost btn-sm">← Back to
+                                Projects</button>
+                            <div class="detail-action-group">
+                                <button id="editProjectBtn" type="button" class="btn btn-secondary btn-sm">Edit
+                                    Project</button>
+                                <button id="archiveCurrentProjectBtn" type="button"
+                                    class="btn btn-ghost btn-sm">Archive</button>
+                                <button id="deleteCurrentProjectBtn" type="button"
+                                    class="btn btn-danger btn-sm">Delete</button>
+                            </div>
+                        </div>
+
+                        <div class="detail-hero">
+                            <h1 id="detailProjectName"></h1>
+                            <div id="detailProjectBadges" class="badge-row"></div>
+                            <p id="detailProjectDescription" class="detail-desc"></p>
+                            <p id="detailProjectTimeline" class="detail-timeline-text"></p>
+                        </div>
+
+                        <div class="detail-grid">
+                            <div class="detail-column">
+                                <div class="detail-subsection">
+                                    <h3>Milestones</h3>
+                                    <div class="milestone-progress-wrap">
+                                        <div class="mini-progress-bar" id="projectMilestoneProgressBar">
+                                            <div class="mini-progress-fill" id="projectMilestoneProgressFill"></div>
+                                        </div>
+                                        <span id="projectMilestoneProgressText" class="milestone-progress-text">0/0
+                                            milestones (0%)</span>
+                                    </div>
+                                    <div class="inline-input-row">
+                                        <input id="newMilestoneInput" placeholder="Add a milestone...">
+                                        <button id="addMilestoneBtn" type="button" class="btn btn-primary btn-sm">+
+                                            Add</button>
+                                    </div>
+                                    <div id="projectMilestoneList" class="milestone-list"></div>
+                                </div>
+
+                                <div class="detail-subsection">
+                                    <h3>Linked Tasks</h3>
+                                    <div id="projectTaskList" class="tracker-list"></div>
+                                </div>
+                            </div>
+
+                            <div class="detail-column">
+                                <div class="detail-subsection">
+                                    <h3>Project Notes</h3>
+                                    <textarea id="detailProjectNotes"
+                                        placeholder="Write project notes, links, or context here..."></textarea>
+                                    <div class="notes-actions">
+                                        <button id="saveProjectNotesBtn" type="button"
+                                            class="btn btn-secondary btn-sm">Save Notes</button>
+                                        <span id="projectNotesStatus" class="inline-status" aria-live="polite"></span>
+                                    </div>
+                                </div>
+
+                                <div class="detail-subsection">
+                                    <h3>Attachments</h3>
+                                    <div class="inline-input-row">
+                                        <input id="projectAttachmentInput" type="file">
+                                        <button id="uploadAttachmentBtn" type="button"
+                                            class="btn btn-secondary btn-sm">Upload</button>
+                                    </div>
+                                    <p id="attachmentStatus" class="inline-status" aria-live="polite"></p>
+                                    <div id="projectAttachmentList" class="attachment-list"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TASKS / KANBAN / CALENDAR VIEW -->
+                <section id="tasksSection" class="view-section" data-view="tasks" hidden>
+                    <div class="section-header-bar">
+                        <div>
+                            <h1 id="tasksViewHeading">My Tasks</h1>
+                            <p class="section-sub">Manage execution across List, Kanban Board, and Monthly Calendar
+                                views.</p>
+                        </div>
+                        <button id="openNewTaskModalBtn" type="button" class="btn btn-primary">+ New Detailed
+                            Task</button>
+                    </div>
+
+                    <div class="card task-workspace-card">
+                        <div class="task-quick-add">
+                            <input id="taskInput" placeholder="Quick add a task (press Enter or click Add)...">
+                            <select id="taskProjectSelect" aria-label="Quick add project">
+                                <option value="">General task</option>
+                            </select>
+                            <button id="addTaskBtn" type="button" class="btn btn-primary">Add Task</button>
+                        </div>
+
+                        <div class="task-filter-bar">
+                            <input id="taskSearchInput" type="search" placeholder="Search tasks...">
+                            <select id="taskFilterProject" aria-label="Filter by project">
+                                <option value="">All Projects</option>
+                                <option value="__general__">General Tasks</option>
+                            </select>
+                            <select id="taskFilterPriority" aria-label="Filter by priority">
+                                <option value="">All Priorities</option>
+                                <option value="Low">Low</option>
+                                <option value="Medium">Medium</option>
+                                <option value="High">High</option>
+                                <option value="Urgent">Urgent</option>
+                            </select>
+                            <select id="taskFilterCategory" aria-label="Filter by category">
+                                <option value="">All Categories</option>
+                                <option value="Work">Work</option>
+                                <option value="Study">Study</option>
+                                <option value="Personal">Personal</option>
+                                <option value="Coding">Coding</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <select id="taskFilterStatus" aria-label="Filter by status">
+                                <option value="">All Statuses</option>
+                                <option value="todo">To Do</option>
+                                <option value="in-progress">In Progress</option>
+                                <option value="done">Completed</option>
+                            </select>
+                            <select id="taskFilterDue" aria-label="Filter by due date">
+                                <option value="">Any Due Date</option>
+                                <option value="overdue">Overdue</option>
+                                <option value="today">Due Today</option>
+                                <option value="upcoming">Upcoming (7 Days)</option>
+                                <option value="none">No Due Date</option>
+                            </select>
+                            <select id="taskSortBy" aria-label="Sort tasks">
+                                <option value="order">Sort: Manual Order</option>
+                                <option value="deadline-asc">Sort: Deadline (Earliest)</option>
+                                <option value="deadline-desc">Sort: Deadline (Latest)</option>
+                                <option value="priority">Sort: Priority (Highest)</option>
+                                <option value="created-desc">Sort: Created (Newest)</option>
+                                <option value="created-asc">Sort: Created (Oldest)</option>
+                            </select>
+                            <button id="clearTaskFiltersBtn" type="button" class="btn btn-ghost btn-sm">Clear</button>
+                        </div>
+
+                        <div class="task-toolbar-meta">
+                            <div class="segmented-tabs" role="tablist">
+                                <button type="button" id="taskViewListBtn" class="filter-tab active"
+                                    aria-selected="true">List View</button>
+                                <button type="button" id="taskViewKanbanBtn" class="filter-tab"
+                                    aria-selected="false">Kanban Board</button>
+                                <button type="button" id="taskViewCalendarBtn" class="filter-tab"
+                                    aria-selected="false">Calendar</button>
+                            </div>
+                            <div class="task-stats-inline">
+                                <span>Total <strong id="totalTasks">0</strong></span>
+                                <span>Done <strong id="completedTasks">0</strong></span>
+                                <span>Pending <strong id="pendingTasks">0</strong></span>
+                                <span class="pill-badge badge-purple" id="progressText">0% Completed</span>
+                            </div>
+                        </div>
+
+                        <div id="progressBar" class="progress-track" role="progressbar" aria-valuemin="0"
+                            aria-valuemax="100" aria-valuenow="0">
+                            <div id="progressFill" class="progress-fill"></div>
+                        </div>
+
+                        <div id="taskListView">
+                            <div id="taskList"></div>
+                        </div>
+
+                        <div id="taskKanbanView" hidden>
+                            <div class="kanban-board">
+                                <div class="kanban-column" data-kanban-status="todo">
+                                    <div class="kanban-column-header">
+                                        <div class="kanban-title-wrap">
+                                            <span class="status-dot dot-todo"></span>
+                                            <h3>To Do</h3>
+                                        </div>
+                                        <span class="pill-badge" id="kanbanTodoCount">0</span>
+                                    </div>
+                                    <div class="kanban-dropzone" id="kanbanTodoList" data-kanban-status="todo"></div>
+                                </div>
+                                <div class="kanban-column" data-kanban-status="in-progress">
+                                    <div class="kanban-column-header">
+                                        <div class="kanban-title-wrap">
+                                            <span class="status-dot dot-progress"></span>
+                                            <h3>In Progress</h3>
+                                        </div>
+                                        <span class="pill-badge" id="kanbanInProgressCount">0</span>
+                                    </div>
+                                    <div class="kanban-dropzone" id="kanbanInProgressList"
+                                        data-kanban-status="in-progress"></div>
+                                </div>
+                                <div class="kanban-column" data-kanban-status="done">
+                                    <div class="kanban-column-header">
+                                        <div class="kanban-title-wrap">
+                                            <span class="status-dot dot-done"></span>
+                                            <h3>Completed</h3>
+                                        </div>
+                                        <span class="pill-badge" id="kanbanDoneCount">0</span>
+                                    </div>
+                                    <div class="kanban-dropzone" id="kanbanDoneList" data-kanban-status="done"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="taskCalendarView" hidden>
+                            <div class="calendar-header">
+                                <button type="button" id="calendarPrevBtn" class="btn btn-ghost btn-sm">← Prev</button>
+                                <h3 id="calendarMonthLabel"></h3>
+                                <div class="calendar-nav-right">
+                                    <button type="button" id="calendarTodayBtn"
+                                        class="btn btn-ghost btn-sm">Today</button>
+                                    <button type="button" id="calendarNextBtn" class="btn btn-ghost btn-sm">Next
+                                        →</button>
+                                </div>
+                            </div>
+                            <p id="calendarMonthEmpty" class="empty-banner" hidden>No tasks or project deadlines
+                                scheduled for this month. Click + on any day to schedule one.</p>
+                            <div class="calendar-weekdays">
+                                <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                            </div>
+                            <div id="calendarGrid" class="calendar-grid"></div>
+                            <div id="calendarSelectedDayPanel" class="calendar-day-panel">
+                                <div class="calendar-day-panel-header">
+                                    <h3 id="calendarSelectedDateLabel">Scheduled for Today</h3>
+                                    <button type="button" id="calendarAddSelectedBtn" class="btn btn-primary btn-sm">+
+                                        Add Task on Selected Date</button>
+                                </div>
+                                <div id="calendarSelectedDayList" class="tracker-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- MAGIC STAR AI WORKSPACE -->
+                <section id="recoverySection" class="view-section" data-view="ai" hidden>
+                    <div class="section-header-bar">
+                        <div>
+                            <span class="eyebrow-pill">Magic Star AI</span>
+                            <h1>AI Recovery Workspace</h1>
+                            <p class="section-sub">Context-aware recovery plans grounded in your real saved projects and
+                                tasks.</p>
+                        </div>
+                    </div>
+
+                    <div class="ai-workspace-grid">
+                        <div class="card ai-main-card">
+                            <div class="ai-intro-box">
+                                <div class="ai-avatar" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3>Tell Magic Star where you left off</h3>
+                                    <p>Describe what feels stuck, paused, or overwhelming. Magic Star reviews your saved
+                                        projects and pending tasks to prepare a realistic restart plan.</p>
+                                </div>
+                            </div>
+
+                            <div class="ai-prompt-chips" id="aiPromptChips">
+                                <button type="button" class="prompt-chip"
+                                    data-ai-prompt="Help me restart my most urgent paused project and identify my next best step.">Restart
+                                    a paused project</button>
+                                <button type="button" class="prompt-chip"
+                                    data-ai-prompt="Summarize what I have completed so far and what pending tasks matter most right now.">Review
+                                    current progress</button>
+                                <button type="button" class="prompt-chip"
+                                    data-ai-prompt="I only have 30 minutes today. Which task should I tackle first to rebuild momentum?">30-minute
+                                    restart plan</button>
+                            </div>
+
+                            <div class="ai-input-area">
+                                <textarea id="recoveryInput" maxlength="500"
+                                    placeholder="Example: I paused my Portfolio Redesign two weeks ago and feel overwhelmed about where to resume..."></textarea>
+                                <div class="ai-input-footer">
+                                    <span id="recoveryCharCount" class="char-counter">0 / 500</span>
+                                    <button id="recoverBtn" type="button" class="btn btn-primary">Recover My
+                                        Work</button>
+                                </div>
+                            </div>
+
+                            <p id="recoveryStatus" class="inline-status" aria-live="polite"></p>
+                            <div id="recoverySkeleton" class="skeleton-stack" hidden>
+                                <div class="skeleton-line wide"></div>
+                                <div class="skeleton-line"></div>
+                                <div class="skeleton-line short"></div>
+                            </div>
+                            <pre id="recoveryResults" class="ai-response-box"></pre>
+                        </div>
+
+                        <div class="ai-side-column">
+                            <div class="card panel-card">
+                                <h3>Workspace Context</h3>
+                                <p class="panel-sub">Live data supplied to Magic Star on recovery requests</p>
+                                <div id="aiContextCards" class="tracker-list"></div>
+                            </div>
+
+                            <div class="card panel-card" id="phase4PreviewCard">
+                                <div class="panel-header">
+                                    <h3>Upcoming AI Modules</h3>
+                                </div>
+                                <p class="panel-sub">Planned capabilities for the next backend milestone (not yet
+                                    active):</p>
+                                <div class="phase4-roadmap-list">
+                                    <div class="roadmap-preview-item" data-phase4-key="ai-breakdown">
+                                        <strong>AI Project Breakdown</strong>
+                                        <span>Generate structured milestones and starter tasks for a goal.</span>
+                                    </div>
+                                    <div class="roadmap-preview-item" data-phase4-key="ai-daily">
+                                        <strong>AI Daily Planner</strong>
+                                        <span>Build a realistic daily schedule from due dates and priorities.</span>
+                                    </div>
+                                    <div class="roadmap-preview-item" data-phase4-key="ai-weekly">
+                                        <strong>AI Weekly Review</strong>
+                                        <span>Summarize weekly wins, stalled work, and next week's focus.</span>
+                                    </div>
+                                    <div class="roadmap-preview-item" data-phase4-key="ai-insights">
+                                        <strong>AI Progress Insights</strong>
+                                        <span>Spot bottlenecks and project inactivity patterns automatically.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- NOTIFICATIONS VIEW -->
+                <section id="notificationsSection" class="view-section" data-view="notifications" hidden>
+                    <div class="section-header-bar">
+                        <div>
+                            <h1>Notifications &amp; Reminders</h1>
+                            <p class="section-sub">Overdue alerts, due-today reminders, and approaching project
+                                deadlines.</p>
+                        </div>
+                    </div>
+
+                    <div id="taskRemindersPanel" class="card reminders-panel">
+                        <div class="reminders-header">
+                            <div>
+                                <h3>Inbox <span id="unreadNotificationBadge" class="pill-badge badge-purple" hidden>0
+                                        unread</span></h3>
+                                <p id="remindersSummaryText" class="reminders-summary">All caught up! No tasks or
+                                    project deadlines due soon or overdue.</p>
+                            </div>
+                            <div class="attachment-actions">
+                                <button id="markAllReadBtn" type="button" class="btn btn-secondary btn-sm" hidden>✓ Mark
+                                    All Read</button>
+                                <button id="enableNotificationsBtn" type="button" class="btn btn-ghost btn-sm">Enable
+                                    Browser Reminders</button>
+                            </div>
+                        </div>
+                        <div id="remindersList" class="reminders-list"></div>
+                    </div>
+                </section>
+
+                <!-- PROGRESS & INSIGHTS VIEW -->
+                <section id="insightsSection" class="view-section" data-view="insights" hidden>
+                    <div class="section-header-bar">
+                        <div>
+                            <h1>Progress &amp; Insights</h1>
+                            <p class="section-sub">Genuine metrics computed from your saved projects, milestones, and
+                                tasks.</p>
+                        </div>
+                    </div>
+                    <div id="insightsContent" class="insights-grid"></div>
+                </section>
+
+                <!-- SETTINGS VIEW -->
+                <section id="settingsSection" class="view-section" data-view="settings" hidden>
+                    <div class="section-header-bar">
+                        <div>
+                            <h1>Settings</h1>
+                            <p class="section-sub">Manage appearance, browser reminders, and your current session.</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-grid">
+                        <div class="card panel-card">
+                            <h3>Appearance</h3>
+                            <p class="panel-sub">Choose between Light and Dark workspace themes. Saved automatically.
+                            </p>
+                            <div class="theme-choice-row">
+                                <button type="button" id="selectLightThemeBtn" class="btn btn-secondary">☀ Light
+                                    Theme</button>
+                                <button type="button" id="selectDarkThemeBtn" class="btn btn-secondary">☾ Dark
+                                    Theme</button>
+                            </div>
+                        </div>
+                        <div class="card panel-card">
+                            <h3>Account Session</h3>
+                            <p class="panel-sub">Signed in to your ReStart AI workspace</p>
+                            <div id="settingsAccountSummary" class="tracker-list"></div>
+                            <div class="settings-actions">
+                                <button type="button" id="settingsLogoutBtn" class="btn btn-danger btn-sm">Log
+                                    Out</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- PROJECT CREATE / EDIT MODAL -->
+    <div id="projectModal" class="modal-backdrop" hidden role="dialog" aria-modal="true"
+        aria-labelledby="projectModalHeading">
+        <div class="card modal-card">
+            <div class="modal-header">
+                <h2 id="projectModalHeading">New Project</h2>
+                <button type="button" id="closeProjectModalX" class="icon-btn"
+                    aria-label="Close project modal">✕</button>
+            </div>
+            <div class="modal-body-stack">
+                <div class="form-field">
+                    <label class="field-label" for="projectName">Project Name</label>
+                    <input id="projectName" placeholder="e.g. Q1 Product Launch">
+                </div>
+                <div class="form-field">
+                    <label class="field-label" for="projectDescription">Description</label>
+                    <textarea id="projectDescription" placeholder="What is this project about?"></textarea>
+                </div>
+
+                <div class="project-form-grid">
+                    <div>
+                        <label class="field-label" for="projectCategory">Category</label>
+                        <select id="projectCategory">
+                            <option value="Work">Work</option>
+                            <option value="Study">Study</option>
+                            <option value="Personal" selected>Personal</option>
+                            <option value="Coding">Coding</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="projectPriority">Priority</label>
+                        <select id="projectPriority">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="projectStatus">Status</label>
+                        <select id="projectStatus">
+                            <option>Not Started</option>
+                            <option>In Progress</option>
+                            <option>Paused</option>
+                            <option>Completed</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="projectStartDate">Start Date</label>
+                        <input id="projectStartDate" type="date">
+                    </div>
+                    <div>
+                        <label class="field-label" for="projectDeadline">Target Deadline</label>
+                        <input id="projectDeadline" type="date">
                     </div>
                 </div>
-            </div>
 
-            <div id="taskCalendarView" hidden>
-                <div class="calendar-header">
-                    <button type="button" id="calendarPrevBtn" class="small-btn ghost-btn">← Prev</button>
-                    <h3 id="calendarMonthLabel"></h3>
-                    <div class="calendar-nav-right">
-                        <button type="button" id="calendarTodayBtn" class="small-btn ghost-btn">Today</button>
-                        <button type="button" id="calendarNextBtn" class="small-btn ghost-btn">Next →</button>
-                    </div>
+                <div class="form-field">
+                    <label class="field-label" for="projectNotes">Project Notes (optional)</label>
+                    <textarea id="projectNotes" placeholder="Add research links, ideas, or reminders..."></textarea>
                 </div>
-                <div class="calendar-weekdays">
-                    <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+
+                <p id="projectFormStatus" class="inline-status" aria-live="polite"></p>
+
+                <div class="modal-actions">
+                    <button id="cancelEditProjectBtn" type="button" class="btn btn-ghost" hidden>Cancel Edit</button>
+                    <button id="closeProjectModalBtn" type="button" class="btn btn-ghost">Close</button>
+                    <button id="addProjectBtn" type="button" class="btn btn-primary">+ Add Project</button>
                 </div>
-                <div id="calendarGrid" class="calendar-grid"></div>
             </div>
+        </div>
+    </div>
 
-            <div class="task-stats-footer">
-                <p>Total: <span id="totalTasks">0</span> · Completed: <span id="completedTasks">0</span> · Pending: <span id="pendingTasks">0</span></p>
-                <div id="progressBar">
-                    <div id="progressFill"></div>
-                </div>
-                <p id="progressText">0% complete</p>
-            </div>
-        </section>
-
-        <section class="card" id="recoverySection">
-            <h2>✨ AI Recovery</h2>
-            <p>Tell Magic Star where you left off.</p>
-            <textarea id="recoveryInput" maxlength="500"
-                placeholder="Describe your unfinished work..."></textarea>
-            <button id="recoverBtn">Recover My Work</button>
-            <p id="recoveryStatus"></p>
-            <pre id="recoveryResults"></pre>
-        </section>
-
-    </main>
-
-    <div id="taskModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="taskModalHeading">
+    <!-- TASK CREATE / EDIT MODAL -->
+    <div id="taskModal" class="modal-backdrop" hidden role="dialog" aria-modal="true"
+        aria-labelledby="taskModalHeading">
         <div class="card modal-card">
             <div class="modal-header">
                 <h2 id="taskModalHeading">New Task</h2>
-                <button type="button" id="closeTaskModalX" class="small-btn ghost-btn" aria-label="Close modal">✕</button>
+                <button type="button" id="closeTaskModalX" class="icon-btn" aria-label="Close modal">✕</button>
             </div>
             <form id="taskModalForm">
-                <label class="field-label" for="taskModalTitleInput">Task Title</label>
-                <input id="taskModalTitleInput" placeholder="What needs to get done?" required>
-
-                <label class="field-label" for="taskModalDescriptionInput">Description</label>
-                <textarea id="taskModalDescriptionInput" placeholder="Add details, links, or acceptance criteria..."></textarea>
+                <div class="form-field">
+                    <label class="field-label" for="taskModalTitleInput">Task Title</label>
+                    <input id="taskModalTitleInput" placeholder="What needs to get done?" required>
+                </div>
+                <div class="form-field">
+                    <label class="field-label" for="taskModalDescriptionInput">Description</label>
+                    <textarea id="taskModalDescriptionInput"
+                        placeholder="Add details, links, or acceptance criteria..."></textarea>
+                </div>
 
                 <div class="project-form-grid">
                     <div>
@@ -378,7 +1001,7 @@
                         <select id="taskModalStatusSelect">
                             <option value="todo">To Do</option>
                             <option value="in-progress">In Progress</option>
-                            <option value="done">Done</option>
+                            <option value="done">Completed</option>
                         </select>
                     </div>
                     <div>
@@ -424,26 +1047,43 @@
                 </div>
 
                 <div class="detail-subsection">
-                    <h3>☑️ Subtasks & Checklist</h3>
+                    <h3>Subtasks &amp; Checklist</h3>
                     <div class="inline-input-row">
                         <input id="taskModalSubtaskInput" type="text" placeholder="Add a subtask step...">
-                        <button type="button" id="addModalSubtaskBtn" class="small-btn ghost-btn">+ Add Subtask</button>
+                        <button type="button" id="addModalSubtaskBtn" class="btn btn-secondary btn-sm">+ Add
+                            Subtask</button>
                     </div>
                     <div id="taskModalSubtaskList" class="milestone-list"></div>
                 </div>
 
                 <div class="modal-actions">
-                    <button type="button" id="closeTaskModalBtn" class="ghost-btn">Cancel</button>
-                    <button type="submit" id="saveTaskModalBtn">Save Task</button>
+                    <button type="button" id="closeTaskModalBtn" class="btn btn-ghost">Cancel</button>
+                    <button type="submit" id="saveTaskModalBtn" class="btn btn-primary">Save Task</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <footer>
-        Made with ✨ and a fresh start.
-    </footer>
+    <!-- DESTRUCTIVE ACTION CONFIRMATION MODAL -->
+    <div id="confirmModal" class="modal-backdrop" hidden role="dialog" aria-modal="true"
+        aria-labelledby="confirmModalTitle">
+        <div class="card modal-card confirm-modal-card">
+            <div class="modal-header">
+                <h2 id="confirmModalTitle">Confirm Action</h2>
+                <button type="button" id="confirmCloseX" class="icon-btn" aria-label="Close confirmation">✕</button>
+            </div>
+            <p id="confirmModalMessage" class="confirm-message"></p>
+            <div class="modal-actions">
+                <button type="button" id="confirmCancelBtn" class="btn btn-ghost">Cancel</button>
+                <button type="button" id="confirmAcceptBtn" class="btn btn-danger">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <script src="script.js"></script>
 </body>
+
 </html>
