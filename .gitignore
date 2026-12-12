@@ -1,4 +1,6 @@
 
 .env
 node_modules/
+users.json
+uploads/
 OLOSTEP_API_KEY=olostep_mzUNn8dp43MbYU7aqaJ32yWV6GTjztSLrsYz
