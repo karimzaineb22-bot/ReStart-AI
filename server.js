@@ -12,9 +12,23 @@ const Groq = require("groq-sdk");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const JWT_SECRET = process.env.JWT_SECRET || "restart-ai-fallback-secret-key";
-const USERS_FILE = path.join(__dirname, "users.json");
-const UPLOADS_DIR = path.join(__dirname, "uploads");
+const USERS_FILE = process.env.USERS_FILE
+    ? path.resolve(process.env.USERS_FILE)
+    : path.join(__dirname, "users.json");
+const UPLOADS_DIR = process.env.UPLOADS_DIR
+    ? path.resolve(process.env.UPLOADS_DIR)
+    : path.join(__dirname, "uploads");
+
+const JWT_SECRET = (() => {
+    if (process.env.JWT_SECRET && process.env.JWT_SECRET.trim().length >= 16) {
+        return process.env.JWT_SECRET.trim();
+    }
+    if (process.env.NODE_ENV === "production") {
+        throw new Error("JWT_SECRET environment variable must be set (at least 16 characters) in production.");
+    }
+    console.warn("[SECURITY WARNING] JWT_SECRET is missing or shorter than 16 characters; using an ephemeral secret for this session.");
+    return crypto.randomBytes(32).toString("hex");
+})();
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
@@ -22,7 +36,37 @@ const groq = new Groq({
     apiKey: process.env.GROQ_API_KEY
 });
 
-app.use(express.json({ limit: "50kb" }));
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "same-origin");
+    next();
+});
+
+app.use(express.json({ limit: "100kb" }));
+
+const authRateStore = new Map();
+function authRateLimiter(req, res, next) {
+    const maxAttempts = Number(process.env.AUTH_RATE_LIMIT_MAX) || 40;
+    const windowMs = 15 * 60 * 1000;
+    const key = req.ip || req.socket?.remoteAddress || "unknown";
+    const now = Date.now();
+
+    const entry = authRateStore.get(key);
+    if (!entry || now > entry.resetAt) {
+        authRateStore.set(key, { count: 1, resetAt: now + windowMs });
+        return next();
+    }
+
+    entry.count += 1;
+    if (entry.count > maxAttempts) {
+        return res.status(429).json({
+            error: "Too many authentication attempts. Please try again in a few minutes."
+        });
+    }
+    next();
+}
 
 const VALID_PROJECT_STATUSES = new Set([
     "Not Started",
@@ -82,22 +126,92 @@ const upload = multer({
 });
 
 function makeId() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    return Date.now().toString(36) + crypto.randomBytes(6).toString("hex");
+}
+
+function clampText(value, maxLen, trim = true) {
+    if (typeof value !== "string") return "";
+    const text = trim ? value.trim() : value;
+    return text.length > maxLen ? text.slice(0, maxLen) : text;
+}
+
+function isValidCalendarDate(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    const [year, month, day] = dateStr.split("-").map(Number);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+    const dt = new Date(Date.UTC(year, month - 1, day));
+    return (
+        dt.getUTCFullYear() === year &&
+        dt.getUTCMonth() === month - 1 &&
+        dt.getUTCDate() === day
+    );
 }
 
 function normalizeDate(value) {
     if (typeof value !== "string") return "";
     const trimmed = value.trim();
-    return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : "";
+    if (!/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return "";
+    const datePart = trimmed.slice(0, 10);
+    return isValidCalendarDate(datePart) ? datePart : "";
+}
+
+function parseOptionalDateInput(value, fieldLabel) {
+    if (value === undefined || value === null || value === "") {
+        return { ok: true, value: "" };
+    }
+    if (typeof value !== "string") {
+        return { ok: false, error: `Invalid ${fieldLabel}. Expected YYYY-MM-DD.` };
+    }
+    const trimmed = value.trim();
+    if (!trimmed) return { ok: true, value: "" };
+    if (!isValidCalendarDate(trimmed)) {
+        return { ok: false, error: `Invalid ${fieldLabel}. Please provide a valid calendar date (YYYY-MM-DD).` };
+    }
+    return { ok: true, value: trimmed };
+}
+
+function parseOptionalDueDateInput(value) {
+    if (value === undefined || value === null || value === "") {
+        return { ok: true, value: "" };
+    }
+    if (typeof value !== "string") {
+        return { ok: false, error: "Invalid due date. Expected YYYY-MM-DD." };
+    }
+    const trimmed = value.trim();
+    if (!trimmed) return { ok: true, value: "" };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        return isValidCalendarDate(trimmed)
+            ? { ok: true, value: trimmed }
+            : { ok: false, error: "Invalid due date. Please provide a valid calendar date (YYYY-MM-DD)." };
+    }
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed)) {
+        const datePart = trimmed.slice(0, 10);
+        const [hh, mm] = trimmed.slice(11, 16).split(":").map(Number);
+        if (isValidCalendarDate(datePart) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            return { ok: true, value: trimmed.slice(0, 16) };
+        }
+    }
+    return { ok: false, error: "Invalid due date. Please provide a valid calendar date (YYYY-MM-DD)." };
+}
+
+function getTodayDateKey() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function addDaysToDateKey(dateKey, days) {
+    const [y, m, d] = dateKey.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().slice(0, 10);
 }
 
 function normalizeMilestones(list) {
     if (!Array.isArray(list)) return [];
     return list
         .filter(item => item && typeof item.title === "string" && item.title.trim())
+        .slice(0, 100)
         .map(item => ({
             id: typeof item.id === "string" && item.id.trim() ? item.id.trim() : makeId(),
-            title: item.title.trim(),
+            title: clampText(item.title, 200),
             completed: Boolean(item.completed)
         }));
 }
@@ -108,7 +222,7 @@ function normalizeAttachments(list) {
         .filter(item => item && typeof item.url === "string" && item.url.trim())
         .map(item => ({
             id: typeof item.id === "string" && item.id.trim() ? item.id.trim() : makeId(),
-            name: typeof item.name === "string" && item.name.trim() ? item.name.trim() : "Attachment",
+            name: clampText(item.name, 160) || "Attachment",
             url: item.url.trim(),
             uploadedAt: typeof item.uploadedAt === "string" ? item.uploadedAt : new Date().toISOString()
         }));
@@ -116,16 +230,16 @@ function normalizeAttachments(list) {
 
 function normalizeProject(project) {
     return {
-        id: typeof project.id === "string" && project.id.trim() ? project.id : makeId(),
-        name: typeof project.name === "string" ? project.name : "Untitled Project",
-        description: typeof project.description === "string" ? project.description : "",
+        id: typeof project.id === "string" && project.id.trim() ? project.id.trim() : makeId(),
+        name: clampText(project.name, 120) || "Untitled Project",
+        description: clampText(project.description, 2000),
         status: VALID_PROJECT_STATUSES.has(project.status) ? project.status : "Not Started",
         category: VALID_PROJECT_CATEGORIES.has(project.category) ? project.category : "Personal",
         priority: VALID_PROJECT_PRIORITIES.has(project.priority) ? project.priority : "Medium",
         startDate: normalizeDate(project.startDate),
         deadline: normalizeDate(project.deadline),
         milestones: normalizeMilestones(project.milestones),
-        notes: typeof project.notes === "string" ? project.notes : "",
+        notes: clampText(project.notes, 10000, false),
         attachments: normalizeAttachments(project.attachments),
         archived: Boolean(project.archived),
         createdAt: project.createdAt || new Date().toISOString(),
@@ -137,9 +251,16 @@ function normalizeDueDate(value) {
     if (typeof value !== "string") return "";
     const trimmed = value.trim();
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed)) {
-        return trimmed.slice(0, 16);
+        const datePart = trimmed.slice(0, 10);
+        const [hh, mm] = trimmed.slice(11, 16).split(":").map(Number);
+        if (isValidCalendarDate(datePart) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            return trimmed.slice(0, 16);
+        }
+        return "";
     }
-    return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : "";
+    return /^\d{4}-\d{2}-\d{2}/.test(trimmed) && isValidCalendarDate(trimmed.slice(0, 10))
+        ? trimmed.slice(0, 10)
+        : "";
 }
 
 function computeNextDueDate(dueDate, recurring) {
@@ -185,9 +306,9 @@ function normalizeTask(task, fallbackIndex = 0) {
 
     return {
         id: typeof task.id === "string" && task.id.trim() ? task.id.trim() : makeId(),
-        title,
-        text: title,
-        description: typeof task.description === "string" ? task.description : "",
+        title: clampText(title, 200),
+        text: clampText(title, 200),
+        description: clampText(task.description, 2000),
         status,
         completed,
         order: typeof task.order === "number" && Number.isFinite(task.order) ? task.order : fallbackIndex,
@@ -197,10 +318,10 @@ function normalizeTask(task, fallbackIndex = 0) {
         projectId: typeof task.projectId === "string" && task.projectId.trim() ? task.projectId.trim() : null,
         subtasks: normalizeMilestones(task.subtasks),
         recurring: VALID_TASK_RECURRENCES.has(task.recurring) ? task.recurring : "none",
-        reminder: typeof task.reminder === "string" && task.reminder.trim()
-            ? task.reminder.trim()
-            : Boolean(task.reminder),
-        reminderTime: typeof task.reminderTime === "string" ? task.reminderTime.trim().slice(0, 5) : "",
+        reminder: Boolean(task.reminder),
+        reminderTime: typeof task.reminderTime === "string" && /^\d{2}:\d{2}/.test(task.reminderTime.trim())
+            ? task.reminderTime.trim().slice(0, 5)
+            : "",
         recurrenceSpawned: Boolean(task.recurrenceSpawned),
         createdAt: task.createdAt || new Date().toISOString(),
         updatedAt: task.updatedAt || task.createdAt || new Date().toISOString()
@@ -228,17 +349,171 @@ function removeAttachmentFile(attachment) {
 }
 
 function readUsers() {
-    try {
-        if (!fs.existsSync(USERS_FILE)) return [];
-        const data = JSON.parse(fs.readFileSync(USERS_FILE, "utf8"));
-        return Array.isArray(data) ? data : [];
-    } catch {
-        return [];
+    if (!fs.existsSync(USERS_FILE)) return [];
+    const raw = fs.readFileSync(USERS_FILE, "utf8");
+    if (!raw.trim()) return [];
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data)) {
+        throw new Error("User storage format is invalid.");
     }
+    return data;
 }
 
 function writeUsers(users) {
-    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), "utf8");
+    const dir = path.dirname(USERS_FILE);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmpFile = path.join(dir, `${path.basename(USERS_FILE)}.tmp.${process.pid}.${crypto.randomBytes(6).toString("hex")}`);
+    try {
+        fs.writeFileSync(tmpFile, JSON.stringify(users, null, 2), "utf8");
+        fs.renameSync(tmpFile, USERS_FILE);
+    } catch (err) {
+        if (fs.existsSync(tmpFile)) {
+            try { fs.unlinkSync(tmpFile); } catch {}
+        }
+        throw err;
+    }
+}
+
+function normalizeNotification(notification) {
+    return {
+        id: typeof notification.id === "string" && notification.id.trim() ? notification.id.trim() : makeId(),
+        dedupeKey: typeof notification.dedupeKey === "string" ? notification.dedupeKey : "",
+        type: typeof notification.type === "string" ? notification.type : "reminder",
+        severity: notification.severity === "overdue" || notification.severity === "today" ? notification.severity : "upcoming",
+        entityType: notification.entityType === "project" ? "project" : "task",
+        entityId: typeof notification.entityId === "string" ? notification.entityId : "",
+        title: clampText(notification.title, 200) || "Reminder",
+        message: clampText(notification.message, 300) || "",
+        dueDate: normalizeDate(notification.dueDate),
+        read: Boolean(notification.read),
+        readAt: typeof notification.readAt === "string" ? notification.readAt : null,
+        createdAt: typeof notification.createdAt === "string" ? notification.createdAt : new Date().toISOString()
+    };
+}
+
+function syncUserNotifications(user) {
+    ensureUserWorkspace(user);
+    const todayKey = getTodayDateKey();
+    const soonKey = addDaysToDateKey(todayKey, 3);
+    const desiredAlerts = [];
+
+    user.tasks.forEach(task => {
+        if (task.completed || task.status === "done" || !task.dueDate) return;
+        const dueKey = task.dueDate.slice(0, 10);
+        if (!isValidCalendarDate(dueKey)) return;
+
+        if (dueKey < todayKey) {
+            desiredAlerts.push({
+                dedupeKey: `task:${task.id}:overdue:${dueKey}`,
+                type: "task-overdue",
+                severity: "overdue",
+                entityType: "task",
+                entityId: task.id,
+                title: task.title,
+                message: `Task is overdue (was due ${dueKey})`,
+                dueDate: dueKey
+            });
+        } else if (dueKey === todayKey) {
+            desiredAlerts.push({
+                dedupeKey: `task:${task.id}:today:${dueKey}`,
+                type: "task-due-today",
+                severity: "today",
+                entityType: "task",
+                entityId: task.id,
+                title: task.title,
+                message: `Task is due today (${dueKey})`,
+                dueDate: dueKey
+            });
+        } else if (dueKey <= soonKey) {
+            desiredAlerts.push({
+                dedupeKey: `task:${task.id}:upcoming:${dueKey}`,
+                type: "task-upcoming",
+                severity: "upcoming",
+                entityType: "task",
+                entityId: task.id,
+                title: task.title,
+                message: `Task deadline approaching (${dueKey})`,
+                dueDate: dueKey
+            });
+        }
+    });
+
+    user.projects.forEach(project => {
+        if (project.archived || project.status === "Completed" || !project.deadline) return;
+        const deadlineKey = project.deadline.slice(0, 10);
+        if (!isValidCalendarDate(deadlineKey)) return;
+
+        if (deadlineKey < todayKey) {
+            desiredAlerts.push({
+                dedupeKey: `project:${project.id}:overdue:${deadlineKey}`,
+                type: "project-overdue",
+                severity: "overdue",
+                entityType: "project",
+                entityId: project.id,
+                title: project.name,
+                message: `Project deadline passed (${deadlineKey})`,
+                dueDate: deadlineKey
+            });
+        } else if (deadlineKey === todayKey) {
+            desiredAlerts.push({
+                dedupeKey: `project:${project.id}:today:${deadlineKey}`,
+                type: "project-due-today",
+                severity: "today",
+                entityType: "project",
+                entityId: project.id,
+                title: project.name,
+                message: `Project deadline is today (${deadlineKey})`,
+                dueDate: deadlineKey
+            });
+        } else if (deadlineKey <= soonKey) {
+            desiredAlerts.push({
+                dedupeKey: `project:${project.id}:upcoming:${deadlineKey}`,
+                type: "project-upcoming",
+                severity: "upcoming",
+                entityType: "project",
+                entityId: project.id,
+                title: project.name,
+                message: `Project deadline approaching (${deadlineKey})`,
+                dueDate: deadlineKey
+            });
+        }
+    });
+
+    const activeKeys = new Set(desiredAlerts.map(a => a.dedupeKey));
+    const beforeJson = JSON.stringify(user.notifications);
+
+    // Keep existing notifications that are still active (preserving read state & avoiding duplicates)
+    const existingByKey = new Map();
+    const kept = [];
+    user.notifications.forEach(n => {
+        if (n.dedupeKey && activeKeys.has(n.dedupeKey) && !existingByKey.has(n.dedupeKey)) {
+            existingByKey.set(n.dedupeKey, n);
+            kept.push(n);
+        }
+    });
+
+    desiredAlerts.forEach(alert => {
+        if (!existingByKey.has(alert.dedupeKey)) {
+            kept.push(normalizeNotification({
+                id: makeId(),
+                ...alert,
+                read: false,
+                readAt: null,
+                createdAt: new Date().toISOString()
+            }));
+        }
+    });
+
+    const severityRank = { overdue: 0, today: 1, upcoming: 2 };
+    kept.sort((a, b) => {
+        if (a.read !== b.read) return Number(a.read) - Number(b.read);
+        const sDiff = (severityRank[a.severity] ?? 3) - (severityRank[b.severity] ?? 3);
+        if (sDiff !== 0) return sDiff;
+        return (a.dueDate || "").localeCompare(b.dueDate || "");
+    });
+
+    user.notifications = kept;
+    return JSON.stringify(user.notifications) !== beforeJson;
 }
 
 function ensureUserWorkspace(user) {
@@ -249,6 +524,9 @@ function ensureUserWorkspace(user) {
         ? sortTasksByOrder(user.tasks.map((t, idx) => normalizeTask(t, idx)))
         : [];
     if (!Array.isArray(user.recoveryHistory)) user.recoveryHistory = [];
+    user.notifications = Array.isArray(user.notifications)
+        ? user.notifications.map(normalizeNotification)
+        : [];
     return user;
 }
 
@@ -293,6 +571,7 @@ function buildDashboardPayload(user) {
     const completedTasks = user.tasks.filter(t => t.completed).length;
     const pendingTasks = user.tasks.length - completedTasks;
     const activeProjectsCount = user.projects.filter(p => !p.archived).length;
+    const unreadNotificationCount = user.notifications.filter(n => !n.read).length;
 
     return {
         user: {
@@ -307,16 +586,26 @@ function buildDashboardPayload(user) {
             completedTasks,
             pendingTasks,
             totalRecoveries: user.recoveryHistory.length,
-            recoveryStreak: computeRecoveryStreak(user.recoveryHistory)
+            recoveryStreak: computeRecoveryStreak(user.recoveryHistory),
+            unreadNotifications: unreadNotificationCount
         },
         projects: user.projects,
         tasks: user.tasks,
+        notifications: user.notifications,
         recoveryHistory: user.recoveryHistory
     };
 }
 
 function getAuthenticatedUserRecord(req, res) {
-    const users = readUsers();
+    let users;
+    try {
+        users = readUsers();
+    } catch (err) {
+        console.error("Storage read error:", err.message);
+        res.status(500).json({ error: "Server storage could not be read." });
+        return null;
+    }
+
     const index = users.findIndex(u => u.id === req.user.id);
     if (index === -1) {
         res.status(401).json({
@@ -364,7 +653,7 @@ function authenticateToken(req, res, next) {
     }
 }
 
-app.post("/api/register", async (req, res) => {
+app.post("/api/register", authRateLimiter, async (req, res) => {
     try {
         const { username, email, password } = req.body || {};
         const cleanUsername = typeof username === "string" ? username.trim() : "";
@@ -420,6 +709,7 @@ app.post("/api/register", async (req, res) => {
             passwordHash,
             projects: [],
             tasks: [],
+            notifications: [],
             recoveryHistory: [],
             createdAt: new Date().toISOString()
         };
@@ -436,7 +726,7 @@ app.post("/api/register", async (req, res) => {
     }
 });
 
-app.post("/api/login", async (req, res) => {
+app.post("/api/login", authRateLimiter, async (req, res) => {
     try {
         const { identifier, email, username, password } = req.body || {};
         const rawIdentifier = identifier || email || username || "";
@@ -491,7 +781,139 @@ app.get("/api/me", authenticateToken, (req, res) => {
 app.get("/api/dashboard", authenticateToken, (req, res) => {
     const record = getAuthenticatedUserRecord(req, res);
     if (!record) return;
+    if (syncUserNotifications(record.user)) {
+        writeUsers(record.users);
+    }
     res.json(buildDashboardPayload(record.user));
+});
+
+app.get("/api/notifications", authenticateToken, (req, res) => {
+    const record = getAuthenticatedUserRecord(req, res);
+    if (!record) return;
+    if (syncUserNotifications(record.user)) {
+        writeUsers(record.users);
+    }
+    const unreadCount = record.user.notifications.filter(n => !n.read).length;
+    res.json({
+        notifications: record.user.notifications,
+        unreadCount
+    });
+});
+
+function handleMarkNotificationRead(req, res) {
+    const record = getAuthenticatedUserRecord(req, res);
+    if (!record) return;
+
+    const notification = record.user.notifications.find(n => n.id === req.params.id);
+    if (!notification) {
+        return res.status(404).json({ error: "Notification not found." });
+    }
+
+    notification.read = req.body?.read !== undefined ? Boolean(req.body.read) : true;
+    notification.readAt = notification.read ? new Date().toISOString() : null;
+    writeUsers(record.users);
+
+    res.json({
+        notification,
+        unreadCount: record.user.notifications.filter(n => !n.read).length
+    });
+}
+
+app.patch("/api/notifications/:id/read", authenticateToken, handleMarkNotificationRead);
+app.put("/api/notifications/:id/read", authenticateToken, handleMarkNotificationRead);
+
+function handleMarkAllNotificationsRead(req, res) {
+    const record = getAuthenticatedUserRecord(req, res);
+    if (!record) return;
+
+    const now = new Date().toISOString();
+    record.user.notifications.forEach(n => {
+        if (!n.read) {
+            n.read = true;
+            n.readAt = now;
+        }
+    });
+    writeUsers(record.users);
+
+    res.json({
+        notifications: record.user.notifications,
+        unreadCount: 0
+    });
+}
+
+app.patch("/api/notifications/read-all", authenticateToken, handleMarkAllNotificationsRead);
+app.put("/api/notifications/read-all", authenticateToken, handleMarkAllNotificationsRead);
+app.post("/api/notifications/read-all", authenticateToken, handleMarkAllNotificationsRead);
+
+app.get("/api/calendar", authenticateToken, (req, res) => {
+    const record = getAuthenticatedUserRecord(req, res);
+    if (!record) return;
+
+    const { month, start, end } = req.query || {};
+    let rangeStart = "";
+    let rangeEnd = "";
+
+    if (typeof month === "string" && /^\d{4}-\d{2}$/.test(month.trim())) {
+        const [y, m] = month.trim().split("-").map(Number);
+        if (m >= 1 && m <= 12) {
+            const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+            rangeStart = `${month.trim()}-01`;
+            rangeEnd = `${month.trim()}-${String(lastDay).padStart(2, "0")}`;
+        }
+    } else {
+        if (typeof start === "string" && isValidCalendarDate(start.trim())) {
+            rangeStart = start.trim();
+        }
+        if (typeof end === "string" && isValidCalendarDate(end.trim())) {
+            rangeEnd = end.trim();
+        }
+    }
+
+    const inRange = dateStr => {
+        if (!dateStr) return false;
+        const key = dateStr.slice(0, 10);
+        if (rangeStart && key < rangeStart) return false;
+        if (rangeEnd && key > rangeEnd) return false;
+        return true;
+    };
+
+    const taskEvents = record.user.tasks
+        .filter(t => t.dueDate && inRange(t.dueDate))
+        .map(t => ({
+            id: t.id,
+            type: "task",
+            date: t.dueDate.slice(0, 10),
+            dueDate: t.dueDate,
+            title: t.title,
+            status: t.status,
+            completed: t.completed,
+            priority: t.priority,
+            category: t.category,
+            projectId: t.projectId
+        }));
+
+    const projectEvents = record.user.projects
+        .filter(p => !p.archived && p.deadline && inRange(p.deadline))
+        .map(p => ({
+            id: p.id,
+            type: "project_deadline",
+            date: p.deadline,
+            deadline: p.deadline,
+            title: p.name,
+            status: p.status,
+            priority: p.priority,
+            category: p.category
+        }));
+
+    const events = [...taskEvents, ...projectEvents].sort((a, b) =>
+        a.date.localeCompare(b.date)
+    );
+
+    res.json({
+        events,
+        tasks: taskEvents,
+        projectDeadlines: projectEvents
+    });
 });
 
 app.get("/api/projects", authenticateToken, (req, res) => {
@@ -517,23 +939,33 @@ app.post("/api/projects", authenticateToken, (req, res) => {
         archived
     } = req.body || {};
 
-    const cleanName = typeof name === "string" ? name.trim() : "";
+    const cleanName = clampText(name, 120);
     if (!cleanName) {
         return res.status(400).json({ error: "Please enter a project name." });
+    }
+
+    const parsedStart = parseOptionalDateInput(startDate, "start date");
+    if (!parsedStart.ok) return res.status(400).json({ error: parsedStart.error });
+
+    const parsedDeadline = parseOptionalDateInput(deadline, "deadline");
+    if (!parsedDeadline.ok) return res.status(400).json({ error: parsedDeadline.error });
+
+    if (parsedStart.value && parsedDeadline.value && parsedDeadline.value < parsedStart.value) {
+        return res.status(400).json({ error: "Project deadline cannot be earlier than the start date." });
     }
 
     const now = new Date().toISOString();
     const project = normalizeProject({
         id: makeId(),
         name: cleanName,
-        description: typeof description === "string" ? description.trim() : "",
+        description: clampText(description, 2000),
         status: VALID_PROJECT_STATUSES.has(status) ? status : "Not Started",
         category,
         priority,
-        startDate,
-        deadline,
+        startDate: parsedStart.value,
+        deadline: parsedDeadline.value,
         milestones,
-        notes: typeof notes === "string" ? notes : "",
+        notes: clampText(notes, 10000, false),
         attachments: [],
         archived: Boolean(archived),
         createdAt: now,
@@ -541,6 +973,7 @@ app.post("/api/projects", authenticateToken, (req, res) => {
     });
 
     record.user.projects.push(project);
+    syncUserNotifications(record.user);
     writeUsers(record.users);
 
     res.status(201).json({ project });
@@ -569,7 +1002,7 @@ app.put("/api/projects/:id", authenticateToken, (req, res) => {
     } = req.body || {};
 
     if (name !== undefined) {
-        const cleanName = typeof name === "string" ? name.trim() : "";
+        const cleanName = clampText(name, 120);
         if (!cleanName) {
             return res.status(400).json({ error: "Project name cannot be empty." });
         }
@@ -577,35 +1010,58 @@ app.put("/api/projects/:id", authenticateToken, (req, res) => {
     }
 
     if (description !== undefined) {
-        project.description = typeof description === "string" ? description.trim() : "";
+        project.description = clampText(description, 2000);
     }
 
-    if (status !== undefined && VALID_PROJECT_STATUSES.has(status)) {
+    if (status !== undefined) {
+        if (!VALID_PROJECT_STATUSES.has(status)) {
+            return res.status(400).json({ error: "Invalid project status." });
+        }
         project.status = status;
     }
 
-    if (category !== undefined && VALID_PROJECT_CATEGORIES.has(category)) {
+    if (category !== undefined) {
+        if (!VALID_PROJECT_CATEGORIES.has(category)) {
+            return res.status(400).json({ error: "Invalid project category." });
+        }
         project.category = category;
     }
 
-    if (priority !== undefined && VALID_PROJECT_PRIORITIES.has(priority)) {
+    if (priority !== undefined) {
+        if (!VALID_PROJECT_PRIORITIES.has(priority)) {
+            return res.status(400).json({ error: "Invalid project priority." });
+        }
         project.priority = priority;
     }
 
+    let nextStart = project.startDate;
+    let nextDeadline = project.deadline;
+
     if (startDate !== undefined) {
-        project.startDate = normalizeDate(startDate);
+        const parsedStart = parseOptionalDateInput(startDate, "start date");
+        if (!parsedStart.ok) return res.status(400).json({ error: parsedStart.error });
+        nextStart = parsedStart.value;
     }
 
     if (deadline !== undefined) {
-        project.deadline = normalizeDate(deadline);
+        const parsedDeadline = parseOptionalDateInput(deadline, "deadline");
+        if (!parsedDeadline.ok) return res.status(400).json({ error: parsedDeadline.error });
+        nextDeadline = parsedDeadline.value;
     }
+
+    if (nextStart && nextDeadline && nextDeadline < nextStart) {
+        return res.status(400).json({ error: "Project deadline cannot be earlier than the start date." });
+    }
+
+    project.startDate = nextStart;
+    project.deadline = nextDeadline;
 
     if (milestones !== undefined) {
         project.milestones = normalizeMilestones(milestones);
     }
 
     if (notes !== undefined) {
-        project.notes = typeof notes === "string" ? notes : "";
+        project.notes = clampText(notes, 10000, false);
     }
 
     if (typeof archived === "boolean") {
@@ -613,6 +1069,7 @@ app.put("/api/projects/:id", authenticateToken, (req, res) => {
     }
 
     project.updatedAt = new Date().toISOString();
+    syncUserNotifications(record.user);
     writeUsers(record.users);
 
     res.json({ project });
@@ -634,6 +1091,7 @@ function handleArchiveToggle(req, res) {
 
     project.archived = nextArchived;
     project.updatedAt = new Date().toISOString();
+    syncUserNotifications(record.user);
     writeUsers(record.users);
 
     res.json({ project });
@@ -807,14 +1265,99 @@ app.delete("/api/projects/:id", authenticateToken, (req, res) => {
         if (t.projectId === req.params.id) t.projectId = null;
     });
 
+    syncUserNotifications(record.user);
     writeUsers(record.users);
     res.json({ deletedId: req.params.id });
+});
+
+function filterAndSortTasks(taskList, query = {}) {
+    const search = typeof query.search === "string" ? query.search.trim().toLowerCase() : "";
+    const projectId = typeof query.projectId === "string" ? query.projectId.trim() : "";
+    const priority = typeof query.priority === "string" ? query.priority.trim() : "";
+    const category = typeof query.category === "string" ? query.category.trim() : "";
+    const status = typeof query.status === "string" ? query.status.trim() : "";
+    const due = typeof query.due === "string" ? query.due.trim() : "";
+    const sortBy = typeof query.sortBy === "string" ? query.sortBy.trim() : "order";
+    const sortDir = query.sortDir === "desc" ? -1 : 1;
+
+    const todayKey = getTodayDateKey();
+    const soonKey = addDaysToDateKey(todayKey, 7);
+
+    const filtered = taskList.filter(task => {
+        if (search) {
+            const hay = `${task.title || task.text} ${task.description || ""}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+        }
+        if (projectId === "__general__") {
+            if (task.projectId) return false;
+        } else if (projectId && task.projectId !== projectId) {
+            return false;
+        }
+        if (priority && task.priority !== priority) return false;
+        if (category && task.category !== category) return false;
+        if (status && task.status !== status) return false;
+        if (due) {
+            const dueKey = task.dueDate ? task.dueDate.slice(0, 10) : "";
+            if (due === "overdue") {
+                if (!dueKey || dueKey >= todayKey || task.completed || task.status === "done") return false;
+            } else if (due === "today") {
+                if (dueKey !== todayKey) return false;
+            } else if (due === "upcoming") {
+                if (!dueKey || dueKey < todayKey || dueKey > soonKey) return false;
+            } else if (due === "none") {
+                if (dueKey) return false;
+            }
+        }
+        return true;
+    });
+
+    const priorityRank = { Urgent: 0, High: 1, Medium: 2, Low: 3 };
+    return [...filtered].sort((a, b) => {
+        if (sortBy === "deadline") {
+            const aDue = a.dueDate || "9999-99-99";
+            const bDue = b.dueDate || "9999-99-99";
+            if (!a.dueDate && !b.dueDate) return (a.order ?? 0) - (b.order ?? 0);
+            if (!a.dueDate) return 1;
+            if (!b.dueDate) return -1;
+            return aDue.localeCompare(bDue) * sortDir;
+        }
+        if (sortBy === "priority") {
+            const diff = (priorityRank[a.priority] ?? 2) - (priorityRank[b.priority] ?? 2);
+            return diff !== 0 ? diff * sortDir : (a.order ?? 0) - (b.order ?? 0);
+        }
+        if (sortBy === "createdAt") {
+            return (a.createdAt || "").localeCompare(b.createdAt || "") * sortDir;
+        }
+        return ((a.order ?? 0) - (b.order ?? 0)) * sortDir;
+    });
+}
+
+app.get("/api/tasks/kanban", authenticateToken, (req, res) => {
+    const record = getAuthenticatedUserRecord(req, res);
+    if (!record) return;
+
+    const tasks = filterAndSortTasks(record.user.tasks, req.query);
+    const columns = {
+        todo: tasks.filter(t => t.status === "todo"),
+        "in-progress": tasks.filter(t => t.status === "in-progress"),
+        done: tasks.filter(t => t.status === "done")
+    };
+
+    res.json({
+        columns,
+        counts: {
+            todo: columns.todo.length,
+            "in-progress": columns["in-progress"].length,
+            done: columns.done.length
+        },
+        tasks
+    });
 });
 
 app.get("/api/tasks", authenticateToken, (req, res) => {
     const record = getAuthenticatedUserRecord(req, res);
     if (!record) return;
-    res.json({ tasks: sortTasksByOrder(record.user.tasks) });
+    res.json({ tasks: filterAndSortTasks(record.user.tasks, req.query) });
 });
 
 app.post("/api/tasks", authenticateToken, (req, res) => {
@@ -837,20 +1380,40 @@ app.post("/api/tasks", authenticateToken, (req, res) => {
         reminderTime
     } = req.body || {};
 
-    const cleanTitle = typeof title === "string" && title.trim()
-        ? title.trim()
-        : (typeof text === "string" ? text.trim() : "");
+    const cleanTitle = clampText(
+        typeof title === "string" && title.trim() ? title : text,
+        200
+    );
 
     if (!cleanTitle) {
         return res.status(400).json({ error: "Please enter a task title first." });
     }
 
-    const cleanProjectId =
-        typeof projectId === "string" &&
-        projectId.trim() &&
-        record.user.projects.some(p => p.id === projectId.trim())
-            ? projectId.trim()
-            : null;
+    const parsedDue = parseOptionalDueDateInput(dueDate);
+    if (!parsedDue.ok) {
+        return res.status(400).json({ error: parsedDue.error });
+    }
+
+    if (status !== undefined && !VALID_TASK_STATUSES.has(status)) {
+        return res.status(400).json({ error: "Invalid task status." });
+    }
+    if (priority !== undefined && !VALID_TASK_PRIORITIES.has(priority)) {
+        return res.status(400).json({ error: "Invalid task priority." });
+    }
+    if (category !== undefined && !VALID_PROJECT_CATEGORIES.has(category)) {
+        return res.status(400).json({ error: "Invalid task category." });
+    }
+    if (recurring !== undefined && !VALID_TASK_RECURRENCES.has(recurring)) {
+        return res.status(400).json({ error: "Invalid task recurrence." });
+    }
+
+    let cleanProjectId = null;
+    if (projectId !== undefined && projectId !== null && projectId !== "") {
+        if (typeof projectId !== "string" || !record.user.projects.some(p => p.id === projectId.trim())) {
+            return res.status(400).json({ error: "Referenced project not found." });
+        }
+        cleanProjectId = projectId.trim();
+    }
 
     const duplicate = record.user.tasks.some(t =>
         !t.completed &&
@@ -871,10 +1434,10 @@ app.post("/api/tasks", authenticateToken, (req, res) => {
         id: makeId(),
         title: cleanTitle,
         text: cleanTitle,
-        description: typeof description === "string" ? description.trim() : "",
+        description: clampText(description, 2000),
         status: VALID_TASK_STATUSES.has(status) ? status : "todo",
         order: typeof order === "number" && Number.isFinite(order) ? order : maxOrder + 1,
-        dueDate,
+        dueDate: parsedDue.value,
         priority,
         category,
         projectId: cleanProjectId,
@@ -887,6 +1450,7 @@ app.post("/api/tasks", authenticateToken, (req, res) => {
     }, maxOrder + 1);
 
     record.user.tasks.push(task);
+    syncUserNotifications(record.user);
     writeUsers(record.users);
 
     res.status(201).json({ task });
@@ -932,6 +1496,7 @@ app.put("/api/tasks/reorder", authenticateToken, (req, res) => {
     }
 
     record.user.tasks = sortTasksByOrder(record.user.tasks);
+    syncUserNotifications(record.user);
     writeUsers(record.users);
 
     res.json({ tasks: record.user.tasks });
@@ -966,7 +1531,7 @@ app.put("/api/tasks/:id", authenticateToken, (req, res) => {
 
     if (title !== undefined || text !== undefined) {
         const raw = title !== undefined ? title : text;
-        const cleanTitle = typeof raw === "string" ? raw.trim() : "";
+        const cleanTitle = clampText(raw, 200);
         if (!cleanTitle) {
             return res.status(400).json({ error: "Task title cannot be empty." });
         }
@@ -975,10 +1540,13 @@ app.put("/api/tasks/:id", authenticateToken, (req, res) => {
     }
 
     if (description !== undefined) {
-        task.description = typeof description === "string" ? description.trim() : "";
+        task.description = clampText(description, 2000);
     }
 
-    if (status !== undefined && VALID_TASK_STATUSES.has(status)) {
+    if (status !== undefined) {
+        if (!VALID_TASK_STATUSES.has(status)) {
+            return res.status(400).json({ error: "Invalid task status." });
+        }
         task.status = status;
         task.completed = status === "done";
     } else if (typeof completed === "boolean") {
@@ -995,42 +1563,56 @@ app.put("/api/tasks/:id", authenticateToken, (req, res) => {
     }
 
     if (dueDate !== undefined) {
-        task.dueDate = normalizeDueDate(dueDate);
+        const parsedDue = parseOptionalDueDateInput(dueDate);
+        if (!parsedDue.ok) {
+            return res.status(400).json({ error: parsedDue.error });
+        }
+        task.dueDate = parsedDue.value;
     }
 
-    if (priority !== undefined && VALID_TASK_PRIORITIES.has(priority)) {
+    if (priority !== undefined) {
+        if (!VALID_TASK_PRIORITIES.has(priority)) {
+            return res.status(400).json({ error: "Invalid task priority." });
+        }
         task.priority = priority;
     }
 
-    if (category !== undefined && VALID_PROJECT_CATEGORIES.has(category)) {
+    if (category !== undefined) {
+        if (!VALID_PROJECT_CATEGORIES.has(category)) {
+            return res.status(400).json({ error: "Invalid task category." });
+        }
         task.category = category;
     }
 
     if (projectId !== undefined) {
-        task.projectId =
-            typeof projectId === "string" &&
-            projectId.trim() &&
-            record.user.projects.some(p => p.id === projectId.trim())
-                ? projectId.trim()
-                : null;
+        if (projectId === null || projectId === "") {
+            task.projectId = null;
+        } else if (typeof projectId === "string" && record.user.projects.some(p => p.id === projectId.trim())) {
+            task.projectId = projectId.trim();
+        } else {
+            return res.status(400).json({ error: "Referenced project not found." });
+        }
     }
 
     if (subtasks !== undefined) {
         task.subtasks = normalizeMilestones(subtasks);
     }
 
-    if (recurring !== undefined && VALID_TASK_RECURRENCES.has(recurring)) {
+    if (recurring !== undefined) {
+        if (!VALID_TASK_RECURRENCES.has(recurring)) {
+            return res.status(400).json({ error: "Invalid task recurrence." });
+        }
         task.recurring = recurring;
     }
 
     if (reminder !== undefined) {
-        task.reminder = typeof reminder === "string" && reminder.trim()
-            ? reminder.trim()
-            : Boolean(reminder);
+        task.reminder = Boolean(reminder);
     }
 
     if (reminderTime !== undefined) {
-        task.reminderTime = typeof reminderTime === "string" ? reminderTime.trim().slice(0, 5) : "";
+        task.reminderTime = typeof reminderTime === "string" && /^\d{2}:\d{2}/.test(reminderTime.trim())
+            ? reminderTime.trim().slice(0, 5)
+            : "";
     }
 
     task.updatedAt = new Date().toISOString();
@@ -1072,6 +1654,7 @@ app.put("/api/tasks/:id", authenticateToken, (req, res) => {
     }
 
     record.user.tasks = sortTasksByOrder(record.user.tasks);
+    syncUserNotifications(record.user);
     writeUsers(record.users);
 
     res.json({ task, nextTask });
@@ -1169,6 +1752,7 @@ app.delete("/api/tasks/:id", authenticateToken, (req, res) => {
     }
 
     record.user.tasks = record.user.tasks.filter(t => t.id !== req.params.id);
+    syncUserNotifications(record.user);
     writeUsers(record.users);
 
     res.json({ deletedId: req.params.id });
@@ -1233,21 +1817,20 @@ app.post("/api/recover", authenticateToken, async (req, res) => {
                 name: project.name,
                 description: project.description,
                 status: project.status,
+                priority: project.priority,
+                deadline: project.deadline,
+                notes: clampText(project.notes, 800, false),
+                milestones: project.milestones,
                 tasks: record.user.tasks
                     .filter(t => t.projectId === project.id)
-                    .map(t => ({ text: t.text, completed: t.completed }))
+                    .map(t => ({ text: t.text, completed: t.completed, priority: t.priority, dueDate: t.dueDate }))
             })),
             generalTasks: record.user.tasks
                 .filter(t => !t.projectId)
-                .map(t => ({ text: t.text, completed: t.completed }))
+                .map(t => ({ text: t.text, completed: t.completed, priority: t.priority, dueDate: t.dueDate }))
         };
 
-        const chosenContext =
-            context && typeof context === "object"
-                ? context
-                : serverContext;
-
-        const safeContext = JSON.stringify(chosenContext).slice(0, 12000);
+        const safeContext = JSON.stringify(serverContext).slice(0, 12000);
 
         const completion = await groq.chat.completions.create({
             model: "openai/gpt-oss-120b",
@@ -1337,8 +1920,8 @@ ${task.trim()}
 
         const cleanProjectId =
             typeof projectId === "string" &&
-            projectId.trim() &&
-            latestRecord.user.projects.some(p => p.id === projectId.trim())
+                projectId.trim() &&
+                latestRecord.user.projects.some(p => p.id === projectId.trim())
                 ? projectId.trim()
                 : null;
 
@@ -1384,8 +1967,10 @@ app.use("/uploads", authenticateToken, (req, res, next) => {
         return res.status(404).json({ error: "Attachment not found." });
     }
 
+    res.setHeader("Content-Disposition", "attachment");
+    res.setHeader("X-Content-Type-Options", "nosniff");
     next();
-}, express.static(UPLOADS_DIR));
+}, express.static(UPLOADS_DIR, { dotfiles: "ignore" }));
 
 app.use("/api", (req, res) => {
     res.status(404).json({
@@ -1393,7 +1978,24 @@ app.use("/api", (req, res) => {
     });
 });
 
-app.use(express.static(__dirname));
+const PUBLIC_FILES = new Map([
+    ["/", path.join(__dirname, "index.html")],
+    ["/index.html", path.join(__dirname, "index.html")],
+    ["/script.js", path.join(__dirname, "script.js")],
+    ["/style.css", path.join(__dirname, "style.css")]
+]);
+
+app.get(["/", "/index.html", "/script.js", "/style.css"], (req, res) => {
+    const targetFile = PUBLIC_FILES.get(req.path);
+    if (!targetFile || !fs.existsSync(targetFile)) {
+        return res.status(404).send("Not found");
+    }
+    res.sendFile(targetFile);
+});
+
+app.use((_req, res) => {
+    res.status(404).send("Not found");
+});
 
 app.use((err, req, res, next) => {
     if (req.originalUrl && req.originalUrl.startsWith("/api")) {
@@ -1414,20 +2016,24 @@ app.use((err, req, res, next) => {
     next(err);
 });
 
-app.listen(PORT, (err) => {
-    if (err) {
-        if (err.code === "EADDRINUSE") {
-            console.error(`Error: Port ${PORT} is already in use by another running process.`);
-            console.error(`Stop the existing process using port ${PORT} (or set a different PORT in .env) and try again.`);
-        } else {
-            console.error("Failed to start server:", err.message);
+if (require.main === module) {
+    app.listen(PORT, (err) => {
+        if (err) {
+            if (err.code === "EADDRINUSE") {
+                console.error(`Error: Port ${PORT} is already in use by another running process.`);
+                console.error(`Stop the existing process using port ${PORT} (or set a different PORT in .env) and try again.`);
+            } else {
+                console.error("Failed to start server:", err.message);
+            }
+            process.exit(1);
         }
-        process.exit(1);
-    }
 
-    console.log("--------------------------------");
-    console.log("ReStart AI server is running!");
-    console.log(`Website: http://localhost:${PORT}`);
-    console.log("Groq AI integration ready.");
-    console.log("--------------------------------");
-});
+        console.log("--------------------------------");
+        console.log("ReStart AI server is running!");
+        console.log(`Website: http://localhost:${PORT}`);
+        console.log("Groq AI integration ready.");
+        console.log("--------------------------------");
+    });
+}
+
+module.exports = { app };
